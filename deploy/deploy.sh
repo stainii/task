@@ -72,7 +72,33 @@ main() {
     TASK_VERSION="$version" compose up --detach --remove-orphans
 
     report_health
+    prune_old_images "$version"
     say "deploy: done"
+}
+
+# Every night pulls a fresh SHA-tagged pair and nothing ever removed the last one, so the box kept a
+# copy of every build it had ever run until the disk filled — and a full disk is not a slow failure
+# here: Postgres panics on its end-of-recovery checkpoint and restarts in a loop, several times a
+# second, until someone notices the fan. Found that way in December 2026.
+#
+# Only this stack's own two repositories, and never the version just deployed. Not `prune -a`: the
+# box also holds the old portal's images, scaled to zero but not abandoned, and some of those may
+# no longer exist on any registry. Rolling back needs nothing local either — pinning TASK_VERSION in
+# production.env pulls the old tag from GHCR again, which is public.
+#
+# After report_health, so a deploy that came up broken keeps everything for the morning. And never
+# fatal: the stack is up and healthy by now, and failing the deploy over housekeeping would put a
+# red line in the log for the wrong reason.
+prune_old_images() {
+    local keep="$1" repository image
+    for repository in ghcr.io/stainii/task-back-end ghcr.io/stainii/task-front-end; do
+        for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repository"); do
+            [ "${image##*:}" = "$keep" ] && continue
+            docker image rm "$image" >/dev/null || say "deploy: could not remove $image (left in place)"
+        done
+    done
+    docker image prune --force >/dev/null || say "deploy: dangling-image prune failed (left in place)"
+    say "deploy: old images pruned"
 }
 
 # ADR-0009 gave "did the deploy actually happen" to the app itself — a pull-based deploy has no

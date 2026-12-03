@@ -62,8 +62,9 @@ public final class ComposeFile {
         return image.toString();
     }
 
+    /** Every service of a compose file, by name, with YAML anchors already resolved. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> services(Path composeFile) {
+    public static Map<String, Object> services(Path composeFile) {
         if (!Files.isRegularFile(composeFile)) {
             throw new IllegalStateException(
                     "Cannot find " + composeFile.toAbsolutePath()

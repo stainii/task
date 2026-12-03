@@ -12,6 +12,16 @@
 
 name: task
 
+# Docker's default json-file log never rotates, so one container stuck in a loop can write until the
+# disk is full — and on this box a full disk is the loop: Postgres panics on its checkpoint, restarts
+# and logs again, several times a second. Thirty megabytes per container keeps days of ordinary
+# output and puts a ceiling on the bad night. Every service takes it; ProductionComposeTest checks.
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   postgres:
     # Pinned, and pinned in agreement with the dev fixture and the test suite — ProductionComposeTest
@@ -40,6 +50,7 @@ services:
       timeout: 5s
       retries: 12
     restart: unless-stopped
+    logging: *bounded-logs
 
   keycloak:
     # ADR-0008: Keycloak's realm lives in a database inside this same Postgres instance, not in a
@@ -89,6 +100,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *bounded-logs
 
   back-end:
     # Both images carry the same tag, always. ADR-0004 put the fold in two implementations — Java
@@ -139,6 +151,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *bounded-logs
 
   front-end:
     image: ghcr.io/stainii/task-front-end:${TASK_VERSION}
@@ -158,6 +171,7 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    logging: *bounded-logs
 
   cloudflared:
     # The tunnel dials out; nothing dials in. This container is why there is no inbound port, no
@@ -171,6 +185,7 @@ services:
     depends_on:
       - front-end
     restart: unless-stopped
+    logging: *bounded-logs
 
 volumes:
   postgres-data:

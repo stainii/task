@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -93,6 +94,35 @@ class ProductionComposeTest {
                 .withFailMessage(
                         "deploy/production.example.env documents %s, which deploy/compose.yaml no longer reads.",
                         stale)
+                .isEmpty();
+    }
+
+    /**
+     * Docker's default json-file log never rotates. In December 2026 the box's disk filled, Postgres
+     * began panicking on its checkpoint several times a second, and every one of those restarts
+     * wrote more log. A service added without the shared {@code bounded-logs} anchor brings that
+     * unbounded log back, and nothing would notice until the disk did.
+     */
+    @Test
+    void everyServiceRotatesItsLogs() {
+        Set<String> unbounded = new TreeSet<>();
+        ComposeFile.services(PRODUCTION_COMPOSE).forEach((name, definition) -> {
+            Object logging = definition instanceof Map<?, ?> fields ? fields.get("logging") : null;
+            Object options = logging instanceof Map<?, ?> config ? config.get("options") : null;
+            if (!(options instanceof Map<?, ?> limits) || limits.get("max-size") == null
+                    || limits.get("max-file") == null) {
+                unbounded.add(name);
+            }
+        });
+
+        assertThat(unbounded)
+                .withFailMessage(
+                        """
+                        deploy/compose.yaml runs %s without a log limit.
+
+                        Give it `logging: *bounded-logs`. Docker's default log grows until the disk is
+                        full, and a full disk on the box is a Postgres crash loop.""",
+                        unbounded)
                 .isEmpty();
     }
 
