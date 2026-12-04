@@ -116,6 +116,11 @@ resemblance is worth something, and the list is the resemblance:
   public client that is account takeover, and PKCE does not prevent it), **empty `webOrigins`**
   (everything is same-origin) and **no direct access grants**;
 - **brute-force protection on**, **30-day SSO sessions**, 5-minute access tokens;
+- **remember-me on**, with its own timeouts left at `0` so they fall back to the 30 days above. Without
+  it Keycloak's login cookie carries no expiry, and Android Chrome drops it whenever it kills the
+  app: the 30-day session lives on in the server while the phone shows the login form again. That
+  was 56 abandoned phone sessions against one Mac session in December 2026. Ticking **Remember me**
+  at sign-in is what gives the cookie its 30 days;
 - the realm role **`task-user`**.
 
 **The one with teeth: a new Keycloak user gets nothing until granted `task-user`.** A working login

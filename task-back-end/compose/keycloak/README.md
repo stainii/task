@@ -36,6 +36,9 @@ resemblance is worth something — a wrong-by-default fixture teaches the wrong 
   a wildcard on a public client is account takeover, and PKCE does not prevent it),
   **empty `webOrigins`** (everything is same-origin), and **no direct access grants**;
 - **`bruteForceProtected`** on, and **30-day** SSO sessions with 5-minute access tokens;
+- **`rememberMe`** on, its own timeouts `0` (they fall back to the 30 days): without it the
+  login cookie is a browser-session cookie, and a phone signs in again every time the browser
+  is killed — see the operating manual's production Keycloak section;
 - a realm role **`task-user`**, which every `/api` request requires. Membership of this
   shared realm is deliberately not sufficient.
 
