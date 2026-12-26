@@ -79,6 +79,9 @@ public class SseEmitters {
     /// A null id means *this event is not a place in the history* - which is what a heartbeat is.
     /// Stamping one with an id of its own overwrites the browser's stored `Last-Event-ID` with a
     /// value naming no patch, so the resume it exists to enable asks to continue from nowhere.
+    ///
+    /// A failed send ends the stream with an error, unless the stream had already ended: see
+    /// [FirstCloseWinsSseEmitter].
     public void emit(SseEmitter emitter, String name, @Nullable String id, Object data) {
         try {
             var event = SseEmitter.event().name(name).data(data);
@@ -92,7 +95,7 @@ public class SseEmitters {
     }
 
     private @NonNull SseEmitter createAndConfigureNewSseEmitter() {
-        SseEmitter sseEmitter = new SseEmitter(0L);
+        var sseEmitter = new FirstCloseWinsSseEmitter(0L);
 
         ScheduledFuture<?> heartbeat = scheduler.scheduleAtFixedRate(
                 () -> emit(sseEmitter, "heartbeat", null, "keepalive"), heartbeatInterval);
@@ -105,10 +108,12 @@ public class SseEmitters {
 
         Runnable unregister = () -> {
             this.sseEmitters.remove(sseEmitter);
-            heartbeat.cancel(true);
+            // Not interrupted: a failing heartbeat closes the stream from its own thread.
+            heartbeat.cancel(false);
             lifetime.cancel(false);
         };
 
+        sseEmitter.onClose(unregister);
         sseEmitter.onTimeout(() -> {
             log.warn("SSE Emitter {} timed out, unregistering listener", sseEmitter);
             unregister.run();
