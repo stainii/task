@@ -224,6 +224,15 @@ describe('the outbox', () => {
     expect(auth.loginRequired()).toBe(true);
   });
 
+  it('takes the prompt down once the server accepts a patch again', async () => {
+    await queue(CREATED);
+    auth.loginRequired.set(true);
+
+    expect(await outbox.drain()).toBe('drained');
+
+    expect(auth.loginRequired()).toBe(false);
+  });
+
   it('picks up a patch made while it was already draining', async () => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));

@@ -162,6 +162,8 @@ export class Outbox {
 
       const { outcome, status } = await this.api.send(next);
       if (outcome === 'accepted') {
+        // The server just accepted this device's token, so there is nothing to ask for.
+        this.auth.loginRequired.set(false);
         await this.store.stopSending(next.id);
         await this.status.succeeded();
         continue;
