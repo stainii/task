@@ -26,6 +26,8 @@ type ConnectionOutcome =
   | 'closed'
   /** The server said its cursor is unservable. Drop what came from it and re-snapshot. */
   | 'resync'
+  /** The page was hidden or shown. Reconnect once somebody is looking, with a fresh token. */
+  | 'visibility'
   | 'unauthenticated'
   | 'unreachable';
 
@@ -45,6 +47,12 @@ type ConnectionOutcome =
  * `Last-Event-ID` it happens to hold, while this loop resumes from the cursor that was *persisted*,
  * which is the same cursor a cold boot would use and the only one that survives a browser kill.
  * Two mechanisms for one rule is how the two drift.
+ *
+ * **Its page-visibility handling is off too** (`openWhenHidden`), because that is a second reconnect
+ * path as well. It closes the connection when the page is hidden and reopens it with the headers it
+ * was first given. Coming back after the five minutes an access token lasts therefore sent an
+ * expired one, and its `401` raised the sign-in bar on a live session. This class still closes the
+ * connection when the page is hidden, but comes back through the loop, which asks for a new token.
  *
  * The connection is expected to end every 15–30 minutes by design, so a clean close reconnects
  * immediately with a freshly-minted token. That is what makes the resume path self-testing.
@@ -142,6 +150,14 @@ export class PatchStream {
         continue;
       }
 
+      if (outcome === 'visibility') {
+        await this.untilVisible();
+        backoff = PatchStream.MIN_BACKOFF_MS;
+        // The radio may have changed while the page was frozen, and no event says so afterwards.
+        this.status.refreshOnline();
+        continue;
+      }
+
       await this.sleep(backoff);
       backoff = Math.min(backoff * 2, PatchStream.MAX_BACKOFF_MS);
       // The same rule as the outbox's pump: `connect` refuses to dial while the radio is believed
@@ -196,6 +212,7 @@ export class PatchStream {
       const snapshot = await this.api.snapshot();
       await this.store.receivePatches(snapshot.tasks.flatMap((task) => task.history));
       await this.store.setCursor({ epoch: snapshot.epoch, sequence: snapshot.watermark });
+      this.auth.loginRequired.set(false);
       await this.status.succeeded();
       this.status.changed();
       return 'ok';
@@ -215,11 +232,20 @@ export class PatchStream {
         // value is still `'closed'` and reject the checks that follow.
         const ended: { outcome: ConnectionOutcome } = { outcome: 'closed' };
 
+        const onVisibilityChange = () => {
+          ended.outcome = 'visibility';
+          aborter.abort();
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
         try {
           await this.eventSource(
             `/api/task-patches?since=${cursor.sequence}&epoch=${cursor.epoch}`,
             {
               signal: aborter.signal,
+              // Not "stay open when hidden": `onVisibilityChange` above closes it. This only stops
+              // the library from reopening it with an old token.
+              openWhenHidden: true,
               // `?since=` and `?epoch=` always travel together — the server answers a bare cursor
               // with a `400` rather than defaulting the epoch to its own, which would produce a
               // cursor that can never be found stale.
@@ -233,6 +259,8 @@ export class PatchStream {
                   ended.outcome = 'unreachable';
                   throw new Error(`The stream answered ${response.status}.`);
                 }
+                // The server just accepted this device's token, so there is nothing to ask for.
+                this.auth.loginRequired.set(false);
                 await this.status.succeeded();
               },
               onmessage: (event) => {
@@ -260,6 +288,8 @@ export class PatchStream {
             ended.outcome = 'unreachable';
           }
         }
+
+        document.removeEventListener('visibilitychange', onVisibilityChange);
 
         // Whatever arrived is applied before this connection is called finished, so the next one
         // resumes from a cursor that describes what is actually in the store.
@@ -303,6 +333,27 @@ export class PatchStream {
     }
     this.status.unreachable();
     return 'unreachable';
+  }
+
+  /** Resolves once the page is visible, or on a {@link nudge} — which is how {@link stop} gets out. */
+  private untilVisible(): Promise<void> {
+    if (!document.hidden) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const finish = () => {
+        document.removeEventListener('visibilitychange', onChange);
+        this.wake = null;
+        resolve();
+      };
+      const onChange = () => {
+        if (!document.hidden) {
+          finish();
+        }
+      };
+      document.addEventListener('visibilitychange', onChange);
+      this.wake = finish;
+    });
   }
 
   private sleep(ms: number): Promise<void> {

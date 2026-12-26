@@ -352,4 +352,103 @@ describe('the patch stream', () => {
 
     await until('The stream', () => transport.connections === 1, 1_000);
   });
+
+  /** A bar that is up while the server is answering this device is asking for something it has. */
+  it('takes the prompt down once the server accepts a token again', async () => {
+    await store.setCursor({ epoch: 3, sequence: 40 });
+
+    stream.start();
+    await until('The stream', () => transport.connections === 1);
+    await transport.accept(401);
+    await until('The prompt', () => auth.loginRequired());
+
+    await until('The retry', () => transport.connections === 2, 1_000);
+    await transport.accept();
+
+    await until('The prompt', () => !auth.loginRequired());
+  });
+});
+
+/**
+ * Leaving the tab and coming back, against the **real** library rather than the fake transport.
+ *
+ * The bug lived in the library: left to itself it closes the connection when the page is hidden and
+ * reopens it with the headers it was first given. Access tokens last five minutes, so coming back
+ * later than that sent an expired one, and its `401` raised the sign-in bar on a live session.
+ */
+describe('the patch stream, when the page is hidden and shown again', () => {
+  let stream: PatchStream;
+  let auth: AuthService;
+  let bearers: (string | null)[];
+  let validToken: string;
+
+  function show(visible: boolean): void {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(!visible);
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  beforeEach(async () => {
+    globalThis.indexedDB = new IDBFactory();
+    bearers = [];
+    validToken = 'first';
+    vi.spyOn(window, 'fetch').mockImplementation((_input, init) => {
+      const bearer = new Headers(init?.headers).get('Authorization');
+      bearers.push(bearer);
+      if (bearer !== `Bearer ${validToken}`) {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      // Open until the caller lets go of it, as a stream is.
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) =>
+          init?.signal?.addEventListener('abort', () => controller.error(new Error('aborted'))),
+      });
+      return Promise.resolve(
+        new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      );
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: SyncApi, useValue: {} }],
+    });
+    stream = TestBed.inject(PatchStream);
+    auth = TestBed.inject(AuthService);
+    auth.token = () => Promise.resolve({ kind: 'token', value: validToken });
+    const store = TestBed.inject(LocalStore);
+    await store.ready();
+    await store.setCursor({ epoch: 3, sequence: 40 });
+  });
+
+  afterEach(async () => {
+    await stream.stop();
+    vi.restoreAllMocks();
+  });
+
+  it('comes back with a fresh token, and never asks the user to sign in', async () => {
+    const raised = vi.spyOn(auth.loginRequired, 'set');
+    stream.start();
+    await until('The stream', () => bearers.length === 1);
+
+    show(false);
+    validToken = 'second';
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Nobody is looking, so nothing is held open and nothing is dialled.
+    expect(bearers).toHaveLength(1);
+
+    show(true);
+    await until('The stream', () => bearers.length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bearers).toEqual(['Bearer first', 'Bearer second']);
+    expect(raised).not.toHaveBeenCalledWith(true);
+  });
+
+  it('can be stopped while the page is hidden', async () => {
+    stream.start();
+    await until('The stream', () => bearers.length === 1);
+    show(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await stream.stop();
+
+    expect(bearers).toHaveLength(1);
+  });
 });
