@@ -709,3 +709,18 @@ Two consequences worth writing down, both of which the library's shape makes eas
 - **`defaultOnOpen` does not check the status.** It checks the content type only, so a `401` arrives
   as *expected content-type to be text/event-stream* rather than as an authentication failure. The
   stall and the login prompt need `response.status`, which means supplying an `onopen`.
+
+### Focus blocks have their own write verb and their own queue
+
+Amended by [the Focus ADR](https://github.com/stainii/task/issues/104), 2026-12-27.
+
+*`POST /api/task-patches` is the only way a client writes* now reads: the only way a client writes
+**a task**. [ADR-0023](0023-the-week-is-planned-by-the-server-and-changed-by-you.md) adds `POST /api/focus-changes` for focus blocks.
+
+The outcomes in *The outbox* hold for that queue as well, with one difference: a `404` is shown to
+the user, because a removed block definition is an honest cause for one. The two queues need no order
+between them.
+
+*Templates are online-write-only* named the price of full parity: a second patch model, outbox,
+stream and fold. Focus pays for all of it except the stream, because ticking off a block offline is a
+requirement and following another device by the second is not.

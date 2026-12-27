@@ -345,3 +345,29 @@ So *did this device ask for push?* is stored, as `pushWanted` in the client's `m
 sync cursor (never a second durable place — one hard reset erases everything this device remembers).
 Repair is gated on it. Everything else in the mechanism is unchanged, including that the server still
 never raises a banner.
+
+### A block that starts may speak, and so may an evening with open blocks
+
+Amended by [the Focus ADR](https://github.com/stainii/task/issues/104), 2026-12-27.
+
+This ADR allowed one push a day. [ADR-0023](0023-the-week-is-planned-by-the-server-and-changed-by-you.md) adds two kinds:
+
+- **one at the start of every open focus block**;
+- **one at 21:00**, only if a block of today is still open.
+
+The reason for *one* was that a repeated signal becomes wallpaper. These do not repeat. A block
+speaks once, at a moment the user chose, and it asks for something that can be done right then. The
+07:30 push does not change, and an overdue task stays silent.
+
+**If they become wallpaper anyway, the answer is fewer pushes, not a log.** The author wants to try
+one for every block. That is a test, and a few weeks of real use will answer it.
+
+**Still nothing is stored.** A job runs every minute and asks which open blocks start after the
+previous run and up to now. The previous run is kept in memory, and at start-up it is *now*. So a
+second run finds nothing, and a restart sends no late pushes. The accepted cost is that a block which
+starts during a restart stays silent.
+
+**A start push must expire.** A phone that was off would otherwise hear at 20:00 that something began
+at 18:00. Its `TTL` is the length of the block, where the 07:30 push keeps its own.
+
+A tap opens `/focus`. The one toggle on `/status` covers all three kinds.

@@ -490,13 +490,13 @@ Resolved in [#9](https://github.com/stainii/task/issues/9),
 
 ### Push subscription
 
-**One device's registration to receive the daily notification.** Created when you flip the toggle on
+**One device's registration to receive notifications.** Created when you flip the toggle on
 that device and grant permission; deleted by the server when the push service answers `410 Gone`. One
 row per device, all of them sent to.
 
 It is the **only** thing the *server* persists about notifications. There is no notification entity,
-no inbox and no read state: a notification is a projection of the tasks due that day, computed at
-07:30 and not remembered.
+no inbox and no read state: a notification is a projection of the tasks due that day, or of the
+**focus blocks** that start or are still open, computed at that moment and not remembered.
 
 The client keeps one fact of its own — **whether this device asked for push** — and it is not
 redundant with the subscription. Notification permission survives the toggle being turned off, so
@@ -524,6 +524,63 @@ Escape belongs to the layer too: an overlay says it is open, and the app's singl
 
 Resolved in [#67](https://github.com/stainii/task/issues/67),
 [ADR-0020](docs/adr/0020-one-overlay-layer-and-one-owner-of-escape.md).
+
+### Topic
+
+**Something you want to give time to** — "guitar", "sport", "tasks". It has a name, a priority, and a
+rule for a missed block: offer a free moment in the same week, or let it lapse. A topic is active or
+paused.
+
+It also says which open tasks its blocks show: none, those of one **context**, or the rest. And it
+says whether its blocks **give way** to tasks that are due today.
+
+A topic is not a **context**, which is a label on a task. It is not a **goal** either: it only shows
+tasks, it does not report on them, and no task points at one.
+
+Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Base week
+
+**The week as you mean it to be**, which repeats until you change it. It holds the block definitions,
+the **fixed hours**, and the moments a block may move to. Editing it changes blocks that are still to
+come, never past ones.
+
+Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Fixed hours
+
+**Time in the base week that is already taken**, such as work. It is drawn as background and has
+nothing to tick off.
+
+Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Focus block
+
+**One dated piece of time for one topic.** The server plans it from the base week. It has a duration,
+and either a start time or a label such as "Saturday afternoon".
+
+A block is *open*, *done*, *not done* or *replaced*. *Not done* may carry a reason. *Replaced* means
+that another block counted for it, and it counts as done in the week. An open block is **missed** once
+its day is over; that is computed and never stored.
+
+A block is not a task. A task is finished; a block passes.
+
+Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Focus change
+
+**A record of what you did to a focus block**: ticked it off, skipped it, moved it, or undid one of
+these. The client makes it, it is append-only, and it waits in its own queue until the server accepts
+it. A block's state is its plan with its changes applied.
+
+It follows the rules of a **task patch** and is not one. An act that touches two blocks is one change.
+
+Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
 ## Terms deliberately left undefined
 

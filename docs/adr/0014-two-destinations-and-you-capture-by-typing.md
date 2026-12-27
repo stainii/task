@@ -389,3 +389,22 @@ With the ceiling gone, _In the past…_ on the panel's `▾` menu and the toast'
 was a false label, and it is **_Another day…_** on both. The three presets stay backward-looking:
 they are the glanceable tail of a completion history, not a date field, and the confirm is where
 any other day goes.
+
+### Two more destinations: Focus and Week
+
+Amended by [the Focus ADR](https://github.com/stainii/task/issues/104), 2026-12-27.
+
+The tabs become **Tasks, Focus, Week, Templates**. [ADR-0023](0023-the-week-is-planned-by-the-server-and-changed-by-you.md) explains what the new ones hold.
+
+```
+/focus               today as a line, with the other days of this week one tap away
+/week                topics by day, with the hour schedule behind a button
+/week/base           the base week, opened from Week
+```
+
+- **Two tabs and not one**, because they answer two questions: *what do I do now* and *how is my week
+  balanced*. In the prototype the author picked a line for the first and a grid for the second.
+- **`/` stays the overview.** Capture and the 07:30 push both land there.
+- **The base week is not a tab.** It is a screen you open to change a rule, like template authoring.
+
+There is still no sidenav, no bottom bar and no rail. Four tabs must fit at 340px.
