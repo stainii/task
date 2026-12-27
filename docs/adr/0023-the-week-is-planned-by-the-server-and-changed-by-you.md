@@ -1,0 +1,172 @@
+# 23. The week is planned by the server and changed by you
+
+Date: 2026-12-27
+
+## Status
+
+Accepted. Resolves [#104](https://github.com/stainii/task/issues/104). Part of [#103](https://github.com/stainii/task/issues/103).
+
+Amends [ADR-0003](0003-two-modules-with-package-visibility-as-the-boundary.md) (a new module),
+[ADR-0004](0004-one-write-verb-two-clocks-offline-sync.md) (a second write verb),
+[ADR-0012](0012-one-push-at-0730-derived-not-stored.md) (more than one push a day) and
+[ADR-0014](0014-two-destinations-and-you-capture-by-typing.md) (two more destinations).
+
+## Context
+
+The overview says which task matters most. It does not say when to stop doing tasks. The author
+named three problems: not starting, tasks taking all the time, and no view of the balance between
+topics.
+
+The answer is a week of **focus blocks**. A block is time for a topic, not a thing to finish. A
+clickable prototype settled the screens: a day as a line, and a week as a grid of topics by day.
+
+Three facts shape the model:
+
+- **Plans change more often than they hold.** Moving a block is a normal act, not an exception.
+- **Ticking off happens where there is no signal**, for example on a train.
+- **This repository is public.** A real week shows when someone is not at home.
+
+## Decision
+
+### Blocks are data
+
+Topics, block definitions, fixed hours and allowed moments live in the database. The app edits them.
+No topic, person or hour is named in code, tests, fixtures or documents. The first week is loaded
+once, from a file outside the repository.
+
+### Focus gets its own module
+
+A topic and a block are new aggregates with their own lifecycle, which is the test ADR-0003 used.
+`focus` depends on no other module. `notification` asks it which blocks start now, through a query
+port in the shape of `DueTasks`.
+
+A tasks block shows the top of the overview. The **client** does that, with the ranking it already
+has, so `focus` never needs to read `task`.
+
+### The server plans, and a change is what you did to the plan
+
+Two kinds of data, with two owners:
+
+| | made by | changes |
+| --- | --- | --- |
+| **planned block** | the server, from the base week | only when the base week is edited |
+| **focus change** | the client, with its own id | never; it is append-only |
+
+What a block looks like now is its plan with its changes applied. **That state is computed, not
+stored.**
+
+The rules for applying changes are ADR-0004's, and there are no others:
+
+- Sort by the client's `dateTime`. The last writer wins per field. Equal times fall back on the id.
+- A change may set the status, the reason, or the day and time.
+- Undo is a change that voids another. The voided change no longer counts.
+- A change id that is already stored is a no-op.
+
+**An act that touches two blocks is one change.** *Done, counts for me too* is a change on the block
+you did, and it names the block it replaces. The other block is *replaced* for as long as a change
+that counts says so. One undo therefore restores both, and there is no half-finished state.
+
+### Planning a week twice adds nothing
+
+The server plans this week and next week. It does so hourly, at start-up, and when the base week is
+saved. A week runs from Monday to Sunday in the configured zone.
+
+A planned block's id is derived from its definition and its date. So planning is repeatable without
+any memory of having run, and a block keeps its id when its definition is edited.
+
+An edit to the base week reaches a planned block only if all three are true:
+
+- it has not started;
+- no change that counts exists for it;
+- it is in this week or the next.
+
+Past blocks therefore never change. Fixed hours have no date and no history, so an old week is drawn
+with today's fixed hours. That is accepted: they are background.
+
+A block stores a day and a local time, not an instant. On the two days a year with a clock change,
+18:00 stays 18:00.
+
+### Missed is a fact you can compute
+
+A block is **missed** when it is still open and its day is over. Nothing writes it down and no job
+sets it. A missed block can still be ticked off or moved until its week ends.
+
+The topic says what a missed block may do. `RESCHEDULE` offers a free moment in the same week.
+`LAPSE` offers nothing. **The app never moves a block without a tap.** A change that moves a block
+out of its week is refused, so a bad week does not become next week's debt.
+
+Free moments are computed by the client only, from the week it holds. The server does not check that
+a moment is free: the user may choose to overlap.
+
+### Reading: the week as a whole, and no second stream
+
+ADR-0004 kept templates off the patch model because full parity means *a second patch model, a
+second outbox, a second stream and a second fold*. Focus needs offline writes, so it cannot take the
+templates' way out. It pays for the outbox and the fold, and **not for the stream**.
+
+The client fetches this week and next week as one answer: topics, fixed hours, allowed moments, and
+planned blocks with their changes. It replaces what it held, as it does for templates. Changes still
+waiting to be sent are kept and applied on top.
+
+It fetches at start, when the radio returns, when the app is shown again, and after a change was
+accepted. While Focus or Week is on screen it also fetches every minute. So a second open device
+follows within a minute.
+
+There is no cursor, no epoch and no resync. The whole answer is about two weeks of blocks, and a
+restored backup corrects itself at the next fetch.
+
+### Writing: its own lane in the outbox
+
+`POST /api/focus-changes` accepts one change. It falls under the `/api/` entry in nginx and the
+`task-user` role, so ADR-0010 needs no edit. This was checked against `nginx.conf`.
+
+Changes wait in a queue of their own, with ADR-0004's outcomes: `2xx` advances, `400` and `404`
+drop, `401`, `403`, `5xx` and network stall. No order is needed between the two queues, because no
+change refers to a task. A refused task patch therefore never holds up a tick on a block.
+
+**Both `400` and `404` are shown here.** For tasks, a `404` is a client bug and stays quiet. Here it
+has an honest cause: you ticked a block offline while its definition was removed on another device.
+Refused changes appear in the band the overview already has. The queued count covers both queues.
+
+### The base week is written online only
+
+Editing the base week is plain CRUD, unavailable without a connection. ADR-0004's reason for
+templates holds here too: a rule keeps running while you are away.
+
+Pausing a topic stops its planning. Removing a topic hides it and keeps its blocks, so old weeks
+still add up.
+
+### Two folds, one set of fixtures
+
+The client applies changes to show them at once. The server applies them to know which blocks are
+open when it sends a push. The rules therefore exist in Java and in TypeScript, so they are pinned by
+shared fixtures in `/focus-fixtures/`, as `/fold-fixtures/` does for tasks.
+
+## Consequences
+
+- The model is ready for the later rounds. A calendar conflict and an edit by chat are both ordinary
+  changes or base week edits. Neither needs a new kind of write.
+- The client's store gains a version, with stores for the held week and the second queue.
+- A minute of delay between two open devices is accepted. There is one user.
+- `/focus-fixtures/` is a second set of rules to keep equal on both sides. It is much smaller than
+  the first: four rules and a handful of fields.
+- `docs/quality-bar.md` applies unchanged. A block's day and time go through the `Clock` bean and
+  the `NOW` token.
+
+## Alternatives considered
+
+- **Focus blocks as tasks.** Rejected. A task is finished and a block passes. Overdue, postpone and
+  importance would all need an exception, and ADR-0001 allows no subtypes.
+- **Focus blocks as task templates.** Rejected. A template fires when work is due. A block has a time
+  of day, a length and a move, and none of these exist on a trigger.
+- **Sending focus changes down the existing patch stream.** Rejected. The stream and its sequence
+  belong to `task`, which would have to carry another module's data.
+- **A second stream.** Rejected. It buys less than a minute, for a second cursor and a second resync.
+- **One queue for both kinds of write.** Rejected. It needs one item shape for two things, and it
+  makes a stuck task patch block a tick for no reason.
+- **Computing the week on the client from the base week.** Rejected. The server needs the blocks to
+  send a push, and an edit to the base week would rewrite the past.
+- **Storing the block's current state.** Rejected. It is a second copy that can disagree with the
+  changes, and a week is small enough to compute on every read.
+- **Moving a missed block automatically.** Rejected by the author's choice: the app proposes, the
+  user moves.

@@ -206,3 +206,14 @@ Two consequences fall out of it, both narrowings of behaviour that was previousl
 - **A manual run's tasks are created at midnight** rather than at the moment the button was pressed.
   Deliberate: `creationDateTime` is a firing's date, and a same-day precision that only some tasks
   carry is a fallback branch nobody tests.
+
+### A module for the week, `focus`
+
+Amended by [the Focus ADR](https://github.com/stainii/task/issues/104), 2026-12-27.
+
+[ADR-0023](0023-the-week-is-planned-by-the-server-and-changed-by-you.md) adds a `focus` module. It owns topics, the base week, planned blocks and focus changes. They are
+new aggregates, so the test that admitted `notification` admits this one.
+
+`focus` depends on no other module. The one new arrow is `notification → focus`, a query port in the
+shape of `DueTasks`. No second application event is minted, and `task` still has no outbound
+dependencies.
