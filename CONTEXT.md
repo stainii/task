@@ -531,8 +531,11 @@ Resolved in [#67](https://github.com/stainii/task/issues/67),
 rule for a missed block: offer a free moment in the same week, or let it lapse. A topic is active or
 paused.
 
-A topic is not a **context**, which is a label on a task. It is not a **goal** either: it says nothing
-about tasks, and no task points at one.
+It also says which open tasks its blocks show: none, those of one **context**, or the rest. And it
+says whether its blocks **give way** to tasks that are due today.
+
+A topic is not a **context**, which is a label on a task. It is not a **goal** either: it only shows
+tasks, it does not report on them, and no task points at one.
 
 Resolved in [#104](https://github.com/stainii/task/issues/104),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).

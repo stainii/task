@@ -40,8 +40,43 @@ A topic and a block are new aggregates with their own lifecycle, which is the te
 `focus` depends on no other module. `notification` asks it which blocks start now, through a query
 port in the shape of `DueTasks`.
 
-A tasks block shows the top of the overview. The **client** does that, with the ranking it already
-has, so `focus` never needs to read `task`.
+Blocks do show tasks, as the next section says. The **client** brings the two together, with the
+tasks and the ranking it already holds, so `focus` never needs to read `task`.
+
+### A block shows the tasks that belong to it
+
+A block without a first step is easy to skip. So a topic says which open tasks its blocks show:
+
+- **none**;
+- **the tasks of one context**, so a guitar block can show the songs that are due for practice;
+- **the rest**, which is what a tasks block shows. At most one topic does this.
+
+*The rest* leaves out a context that belongs to an active topic, **except for tasks that are due
+today or overdue**. Without that exception, an urgent task would disappear on a day when its topic
+has no block. The order is always the overview's ranking.
+
+The topic stores the context as a plain label. A task does not know about topics.
+
+Ticking off a task in a block is ADR-0011's ordinary completion, made in place, so it means *now*. The
+block shows how many of its tasks were completed during its time. That number is computed from the
+tasks and never stored.
+
+**The two are never ticked off together.** Completing the last task does not finish the block, and
+finishing the block completes no task. An hour of guitar does not mean that every song was played.
+When the time is up the block is over, even if tasks are left. That is the point of a block.
+
+### A task due today may ask for a block's time
+
+The author's rule is that a task due today goes before some topics and never before others. A topic
+therefore says whether it **gives way** to tasks due today.
+
+When a task is due today and no tasks block is left today, Focus shows a card with those tasks, which
+can be ticked off right there. If a later block of today belongs to a topic that gives way, the card
+offers to clear it, lowest priority first. Clearing is an ordinary focus change: a move to the first
+free moment for a `RESCHEDULE` topic, and otherwise *not done* with the reason *tasks due today*.
+
+So this needs no new kind of change, one undo restores it, and nothing happens without a tap. It
+sends no push. Overdue tasks do not raise the card, for ADR-0012's reason.
 
 ### The server plans, and a change is what you did to the plan
 
@@ -168,5 +203,9 @@ shared fixtures in `/focus-fixtures/`, as `/fold-fixtures/` does for tasks.
   send a push, and an edit to the base week would rewrite the past.
 - **Storing the block's current state.** Rejected. It is a second copy that can disagree with the
   changes, and a week is small enough to compute on every read.
+- **Planning single tasks in the week.** Rejected. It needs an expected duration for every task,
+  which this project already dropped with TODO-001.
+- **Ticking off a block and its tasks together.** Rejected. Each would then claim something the user
+  did not say.
 - **Moving a missed block automatically.** Rejected by the author's choice: the app proposes, the
   user moves.
