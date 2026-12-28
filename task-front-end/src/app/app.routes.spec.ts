@@ -5,6 +5,7 @@ import { SwPush, SwUpdate } from '@angular/service-worker';
 import { BehaviorSubject } from 'rxjs';
 
 import { routes } from './app.routes';
+import { BaseWeekPage } from './pages/base-week/base-week';
 import { Focus } from './pages/focus/focus';
 import { Overview } from './pages/overview/overview';
 import { Status } from './pages/status/status';
@@ -37,6 +38,7 @@ describe('routes', () => {
     ['/in/house', Overview],
     ['/focus', Focus],
     ['/week', Week],
+    ['/week/base', BaseWeekPage],
     ['/templates', Templates],
     ['/templates/1e0f', TemplateAuthoring],
     ['/task/1e0f', TaskPage],

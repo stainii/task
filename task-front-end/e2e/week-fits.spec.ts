@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { SYNCED } from './app';
 
 /**
- * **The Week screen and the block sheet fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ * **The Week screen, the block sheet and the Base week screen fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
  *
  * This is geometry, so only a real browser can see it. The week comes from this file and not from the
  * server: the example base week has no long names, and no two blocks of one topic on one day. The service
@@ -35,15 +35,42 @@ test('the week fits at 340px, with a block sheet or the hour schedule open as we
   expect(await sticksOut(page)).toEqual([]);
 });
 
+test('the base week fits at 340px, with every kind of row open and the preview as well', async ({
+  page,
+}) => {
+  const json = aFullWeek();
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json }));
+  await page.route('**/api/base-week/preview', (route) =>
+    route.fulfill({ json: [{ before: json.blocks[0], after: json.blocks[2] }] }),
+  );
+  await page.goto('/week/base');
+  await expect(page.getByRole('button', { name: /Photography/ })).toBeVisible(SYNCED);
+  expect(await sticksOut(page)).toEqual([]);
+
+  for (const row of [/^Photography/, /^Monday 09:00/, /^Monday 23:00/]) {
+    await page.getByRole('button', { name: row }).click();
+    await expect(page.getByRole('group')).toBeVisible();
+    expect(await sticksOut(page)).toEqual([]);
+  }
+
+  await page.getByRole('checkbox', { name: /^Costs free time/ }).click();
+  await page.getByRole('button', { name: 'Save…' }).click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
+  expect(await sticksOut(page)).toEqual([]);
+});
+
 /** What is wider than its box or than the screen. A name in the schedule may be cut off. */
 function sticksOut(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const wide = [
-      ...document.querySelectorAll<HTMLElement>('html, nav.tabs, app-week *, app-block-sheet *'),
+      ...document.querySelectorAll<HTMLElement>(
+        'html, nav.tabs, app-week *, app-block-sheet *, app-base-week *',
+      ),
     ]
       .filter((element) => element.closest('.visually-hidden') === null)
       .filter((element) => {
-        const cutOff = getComputedStyle(element).overflowX === 'hidden';
+        // A long text in a field scrolls inside that field.
+        const cutOff = element.matches('input') || getComputedStyle(element).overflowX === 'hidden';
         return (
           element.getBoundingClientRect().right > window.innerWidth ||
           (!cutOff && element.scrollWidth > element.clientWidth && element.clientWidth > 0)
@@ -55,7 +82,7 @@ function sticksOut(page: Page): Promise<string[]> {
 
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 
-function aFullWeek(): object {
+function aFullWeek() {
   const today = new Date();
   const monday = new Date(
     today.getFullYear(),
@@ -68,6 +95,14 @@ function aFullWeek(): object {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   };
 
+  const aDefinition = (start: string | null, label: string | null) => ({
+    id: crypto.randomUUID(),
+    weekday: 'WEDNESDAY',
+    minutes: 45,
+    start,
+    label,
+    reminder: null,
+  });
   const topic = (id: string, name: string, active = true) => ({
     id,
     name,
@@ -76,6 +111,11 @@ function aFullWeek(): object {
     shows: 'NONE',
     context: null,
     givesWay: false,
+    removed: false,
+    definitions: [
+      aDefinition('20:15', null),
+      aDefinition(null, 'Wednesday afternoon, after the supermarket'),
+    ],
   });
   const block = (topicId: string, offset: number, start: string | null, label: string | null) => ({
     id: crypto.randomUUID(),
@@ -90,6 +130,7 @@ function aFullWeek(): object {
   const week = [0, 1, 2, 3, 4, 5, 6];
   return {
     monday: day(0),
+    revision: crypto.randomUUID(),
     topics: [
       topic('piano', 'Piano'),
       topic('long', 'Photographyequipmentmaintenance and everything around it'),

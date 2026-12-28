@@ -366,6 +366,23 @@ describe('the local store', () => {
       expect((await store.focusWeeks())?.allowedMoments).toEqual([]);
     });
 
+    it('reads weeks from before they held the base week', async () => {
+      const { id, name, active } = aTopic();
+      const { monday, blocks, fixedHours, allowedMoments, changes } = someWeeks();
+      await store.replaceFocusWeeks({
+        monday,
+        blocks,
+        fixedHours,
+        allowedMoments,
+        changes,
+        topics: [{ id, name, active, context: null }],
+      } as unknown as FocusWeeks);
+
+      const weeks = await store.focusWeeks();
+      expect(weeks?.revision).toBeNull();
+      expect(weeks?.topics).toMatchObject([{ id, removed: false, definitions: [] }]);
+    });
+
     it('reads changes from before a block could move, stored and queued', async () => {
       const { id, blockId, dateTime, status, voids } = aChange();
       const old = { id, blockId, dateTime, status, voids } as FocusChange;

@@ -1,0 +1,439 @@
+<a class="back" routerLink="/week">Back to the week</a>
+<h2>Base week</h2>
+
+@if (!writable()) {
+  <p class="note" role="status">
+    The base week can only be changed online. This is what this device last saw.
+  </p>
+}
+
+@if (missing()) {
+  <p class="note">The base week is not on this device yet. It arrives when the server answers.</p>
+}
+
+@if (week(); as week) {
+  <section aria-labelledby="base-week-topics">
+    <h3 id="base-week-topics">Topics</h3>
+    <p class="note">The most important one comes first.</p>
+
+    <ul class="items">
+      @for (topic of week.topics; track topic.id) {
+        <li class="item topic" [style.--topic]="colour(topic)">
+          <button
+            type="button"
+            class="summary"
+            [attr.aria-expanded]="opened() === topic.id"
+            (click)="toggle(topic.id)"
+          >
+            <span class="title">{{ topic.name || 'New topic' }}</span
+            >&ngsp;<span class="detail">{{ topicSummary(topic) }}</span>
+          </button>
+
+          @if (opened() === topic.id) {
+            <fieldset [disabled]="!writable()" [attr.aria-label]="topic.name || 'New topic'">
+              <label class="field">
+                <span>Name</span>
+                <input
+                  type="text"
+                  [value]="topic.name"
+                  (input)="editTopic(topic.id, { name: valueOf($event) })"
+                />
+              </label>
+
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="topic.active"
+                  (change)="editTopic(topic.id, { active: checkedIn($event) })"
+                />
+                <span>Active. A paused topic gets no new blocks.</span>
+              </label>
+
+              <label class="field">
+                <span>A missed block</span>
+                <select (change)="editTopic(topic.id, { whenMissed: $any(valueOf($event)) })">
+                  <option value="RESCHEDULE" [selected]="topic.whenMissed === 'RESCHEDULE'">
+                    May move to a free moment
+                  </option>
+                  <option value="LAPSE" [selected]="topic.whenMissed === 'LAPSE'">Lapses</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Its blocks show</span>
+                <select (change)="editShows(topic.id, valueOf($event))">
+                  @for (option of SHOWS; track option[0]) {
+                    <option [value]="option[0]" [selected]="topic.shows === option[0]">
+                      {{ option[1] }}
+                    </option>
+                  }
+                </select>
+              </label>
+
+              @if (topic.shows === 'CONTEXT') {
+                <label class="field">
+                  <span>Context</span>
+                  <input
+                    type="text"
+                    list="base-week-contexts"
+                    [value]="topic.context ?? ''"
+                    (input)="editTopic(topic.id, { context: valueOf($event) })"
+                  />
+                </label>
+              }
+
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="topic.givesWay"
+                  (change)="editTopic(topic.id, { givesWay: checkedIn($event) })"
+                />
+                <span>Gives way to tasks that are due today</span>
+              </label>
+
+              <h4>Blocks</h4>
+              <ul class="blocks">
+                @for (block of topic.definitions; track block.id) {
+                  <li>
+                    <label class="field">
+                      <span>Day</span>
+                      <select (change)="editBlock(topic, block.id, { weekday: weekdayIn($event) })">
+                        @for (day of WEEKDAYS; track day) {
+                          <option [value]="day" [selected]="block.weekday === day">
+                            {{ dayName(day) }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Minutes</span>
+                      <input
+                        type="number"
+                        min="1"
+                        inputmode="numeric"
+                        [value]="block.minutes"
+                        (input)="editBlock(topic, block.id, { minutes: numberIn($event) })"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>Moment</span>
+                      <select (change)="editBlockKind(topic, block.id, valueOf($event))">
+                        <option value="time" [selected]="block.start !== null">At a time</option>
+                        <option value="label" [selected]="block.start === null">In words</option>
+                      </select>
+                    </label>
+                    @if (block.start !== null) {
+                      <label class="field">
+                        <span>Time</span>
+                        <input
+                          type="time"
+                          [value]="block.start"
+                          (input)="editBlock(topic, block.id, { start: valueOf($event) })"
+                        />
+                      </label>
+                    } @else {
+                      <label class="field">
+                        <span>Reminder (optional)</span>
+                        <input
+                          type="time"
+                          [value]="block.reminder ?? ''"
+                          (input)="
+                            editBlock(topic, block.id, { reminder: valueOf($event) || null })
+                          "
+                        />
+                      </label>
+                      <label class="field wide">
+                        <span>Words</span>
+                        <input
+                          type="text"
+                          placeholder="Saturday afternoon"
+                          [value]="block.label"
+                          (input)="editBlock(topic, block.id, { label: valueOf($event) })"
+                        />
+                      </label>
+                    }
+                    <button
+                      type="button"
+                      class="remove wide"
+                      (click)="removeBlock(topic, block.id)"
+                    >
+                      Remove block
+                    </button>
+                  </li>
+                }
+              </ul>
+              <button type="button" (click)="addBlock(topic)">Add a block</button>
+
+              <div class="verbs">
+                <button type="button" [disabled]="$first" (click)="moveTopic($index, -1)">
+                  Move up
+                </button>
+                <button type="button" [disabled]="$last" (click)="moveTopic($index, 1)">
+                  Move down
+                </button>
+                <button type="button" class="remove" (click)="removeTopic(topic.id)">
+                  Remove topic
+                </button>
+              </div>
+            </fieldset>
+          }
+        </li>
+      }
+    </ul>
+    @if (writable()) {
+      <button type="button" class="add" (click)="addTopic()">Add a topic</button>
+    }
+
+    @if (overlaps().length > 0) {
+      <div class="warning" role="status">
+        @for (words of overlaps(); track words) {
+          <p>{{ words }}</p>
+        }
+        <p>You can still save this.</p>
+      </div>
+    }
+  </section>
+
+  <section aria-labelledby="base-week-fixed">
+    <h3 id="base-week-fixed">Fixed hours</h3>
+    <p class="note">Time that is already taken, such as work.</p>
+
+    <ul class="items">
+      @for (hours of week.fixedHours; track hours.id) {
+        <li class="item">
+          <button
+            type="button"
+            class="summary"
+            [attr.aria-expanded]="opened() === hours.id"
+            (click)="toggle(hours.id)"
+          >
+            <span class="title"
+              >{{ dayName(hours.weekday) }} {{ hours.from || '…' }}–{{ hours.to || '…' }}</span
+            >&ngsp;<span class="detail">{{ hours.name || 'New fixed hours' }}</span>
+          </button>
+
+          @if (opened() === hours.id) {
+            <fieldset class="pairs" [disabled]="!writable()" aria-label="Fixed hours">
+              <label class="field">
+                <span>Name</span>
+                <input
+                  type="text"
+                  [value]="hours.name"
+                  (input)="editFixedHours(hours.id, { name: valueOf($event) })"
+                />
+              </label>
+              <label class="field">
+                <span>Day</span>
+                <select (change)="editFixedHours(hours.id, { weekday: weekdayIn($event) })">
+                  @for (day of WEEKDAYS; track day) {
+                    <option [value]="day" [selected]="hours.weekday === day">
+                      {{ dayName(day) }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>From</span>
+                <input
+                  type="time"
+                  [value]="hours.from"
+                  (input)="editFixedHours(hours.id, { from: valueOf($event) })"
+                />
+              </label>
+              <label class="field">
+                <span>To</span>
+                <input
+                  type="time"
+                  [value]="hours.to"
+                  (input)="editFixedHours(hours.id, { to: valueOf($event) })"
+                />
+              </label>
+              <button type="button" class="remove wide" (click)="removeFixedHours(hours.id)">
+                Remove these hours
+              </button>
+            </fieldset>
+          }
+        </li>
+      }
+    </ul>
+    @if (writable()) {
+      <button type="button" class="add" (click)="addFixedHours()">Add fixed hours</button>
+    }
+  </section>
+
+  <section aria-labelledby="base-week-moments">
+    <h3 id="base-week-moments">Allowed moments</h3>
+    <p class="note">
+      @if (week.allowedMoments.length === 0) {
+        When you move a block, the app proposes these moments. There are none yet, so it proposes
+        nothing.
+      } @else {
+        When you move a block, the app proposes these moments if they are free.
+      }
+    </p>
+
+    <ul class="items">
+      @for (moment of week.allowedMoments; track moment.id) {
+        <li class="item">
+          <button
+            type="button"
+            class="summary"
+            [attr.aria-expanded]="opened() === moment.id"
+            (click)="toggle(moment.id)"
+          >
+            <span class="title">{{ dayName(moment.weekday) }} {{ moment.start || '…' }}</span
+            >&ngsp;<span class="detail">{{ momentSummary(moment) }}</span>
+          </button>
+
+          @if (opened() === moment.id) {
+            <fieldset class="pairs" [disabled]="!writable()" aria-label="Allowed moment">
+              <label class="field">
+                <span>Day</span>
+                <select (change)="editMoment(moment.id, { weekday: weekdayIn($event) })">
+                  @for (day of WEEKDAYS; track day) {
+                    <option [value]="day" [selected]="moment.weekday === day">
+                      {{ dayName(day) }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Time</span>
+                <input
+                  type="time"
+                  [value]="moment.start"
+                  (input)="editMoment(moment.id, { start: valueOf($event) })"
+                />
+              </label>
+              <label class="field">
+                <span>For</span>
+                <select (change)="editMoment(moment.id, { topicId: valueOf($event) || null })">
+                  <option value="" [selected]="moment.topicId === null">Every topic</option>
+                  @for (topic of week.topics; track topic.id) {
+                    <option [value]="topic.id" [selected]="moment.topicId === topic.id">
+                      {{ topic.name || 'New topic' }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Longest block (min)</span>
+                <input
+                  type="number"
+                  min="1"
+                  inputmode="numeric"
+                  placeholder="any"
+                  [value]="moment.maxMinutes"
+                  (input)="editMoment(moment.id, { maxMinutes: optionalNumberIn($event) })"
+                />
+              </label>
+              <label class="check wide">
+                <input
+                  type="checkbox"
+                  [checked]="moment.costsFreeTime"
+                  (change)="editMoment(moment.id, { costsFreeTime: checkedIn($event) })"
+                />
+                <span>Costs free time. The app says so when it proposes it.</span>
+              </label>
+              <label class="check wide">
+                <input
+                  type="checkbox"
+                  [checked]="moment.duringFixedHours"
+                  (change)="editMoment(moment.id, { duringFixedHours: checkedIn($event) })"
+                />
+                <span>May lie during fixed hours, such as sport in a lunch break</span>
+              </label>
+              <button type="button" class="remove wide" (click)="removeMoment(moment.id)">
+                Remove this moment
+              </button>
+            </fieldset>
+          }
+        </li>
+      }
+    </ul>
+    @if (writable()) {
+      <button type="button" class="add" (click)="addMoment()">Add a moment</button>
+    }
+  </section>
+
+  <datalist id="base-week-contexts">
+    @for (context of contexts(); track context) {
+      <option [value]="context"></option>
+    }
+  </datalist>
+}
+
+@if (dirty()) {
+  <div class="bar">
+    @if (problems().length > 0) {
+      <div class="problems" role="alert">
+        @for (problem of problems(); track problem) {
+          <p>{{ problem }}</p>
+        }
+      </div>
+    }
+    @if (leaving(); as answer) {
+      <div class="leave" role="alertdialog" aria-labelledby="base-week-leave">
+        <p id="base-week-leave">Your changes are not saved. Leave without them?</p>
+        <button type="button" (click)="answer(false)">Keep editing</button>
+        <button type="button" class="remove" (click)="answer(true)">Leave</button>
+      </div>
+    } @else {
+      <button type="button" class="primary" [disabled]="!writable() || busy()" (click)="review()">
+        Save…
+      </button>
+      <button type="button" (click)="discard()">Discard changes</button>
+    }
+  </div>
+}
+
+@if (preview(); as preview) {
+  <button type="button" class="scrim" aria-label="Close" (click)="this.preview.set(null)"></button>
+  <section
+    class="sheet"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="base-week-preview"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+  >
+    <h2 id="base-week-preview">What this changes</h2>
+    @for (part of preview.weeks; track part.title) {
+      <h3>{{ part.title }}</h3>
+      @if (part.lines.length === 0) {
+        <p class="note">No block changes.</p>
+      } @else {
+        <ul class="changes">
+          @for (line of part.lines; track $index) {
+            <li>
+              <span class="kind">{{ line.kind }}</span
+              >&ngsp;
+              <span
+                ><strong>{{ line.topic }}</strong> {{ line.moment }}</span
+              >
+            </li>
+          }
+        </ul>
+      }
+    }
+    @if (overlaps().length > 0) {
+      <div class="warning">
+        @for (words of overlaps(); track words) {
+          <p>{{ words }}</p>
+        }
+      </div>
+    }
+    <p class="note">
+      Past blocks stay as they are. So do blocks that you ticked off, skipped or moved.
+    </p>
+    <button
+      type="button"
+      class="primary"
+      [disabled]="!writable() || busy()"
+      (click)="save(preview.week)"
+    >
+      Save the base week
+    </button>
+    <button type="button" (click)="this.preview.set(null)">Keep editing</button>
+  </section>
+}

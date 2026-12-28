@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BaseWeek } from '../domain/base-week';
 import { FocusWeeks } from '../domain/focus';
 import { someWeeks } from '../domain/focus.mother';
 import { LocalStore } from '../store/local-store';
@@ -19,7 +20,9 @@ describe('fetching the focus weeks', () => {
     globalThis.indexedDB = new IDBFactory();
     answer = () => Promise.resolve(someWeeks());
     TestBed.configureTestingModule({
-      providers: [{ provide: FocusApi, useValue: { weeks: () => answer() } }],
+      providers: [
+        { provide: FocusApi, useValue: { weeks: () => answer(), saveBaseWeek: () => undefined } },
+      ],
     });
     service = TestBed.inject(FocusService);
     store = TestBed.inject(LocalStore);
@@ -33,6 +36,26 @@ describe('fetching the focus weeks', () => {
 
     expect(await store.focusWeeks()).toEqual(someWeeks());
     expect(status.revision()).toBeGreaterThan(before);
+  });
+
+  it('fetches the weeks again after it saved the base week', async () => {
+    const saved: BaseWeek[] = [];
+    vi.spyOn(TestBed.inject(FocusApi), 'saveBaseWeek').mockImplementation((week) => {
+      saved.push(week);
+      answer = () => Promise.resolve(someWeeks({ revision: 'revision-2' }));
+      return Promise.resolve();
+    });
+    const week: BaseWeek = {
+      revision: 'revision-1',
+      topics: [],
+      fixedHours: [],
+      allowedMoments: [],
+    };
+
+    await service.saveBaseWeek(week);
+
+    expect(saved).toEqual([week]);
+    expect((await store.focusWeeks())?.revision).toBe('revision-2');
   });
 
   it('keeps what it holds when the server cannot be reached', async () => {

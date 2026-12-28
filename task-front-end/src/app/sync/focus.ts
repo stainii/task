@@ -1,5 +1,6 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 
+import { BaseWeek, PlanChange } from '../domain/base-week';
 import { FocusWeeks } from '../domain/focus';
 import { LocalStore } from '../store/local-store';
 import { FocusApi } from './focus-api';
@@ -19,6 +20,9 @@ export class FocusService {
 
   /** Counts what makes an answer that is still under way too old to use. */
   private newest = 0;
+
+  /** Whether the base week can be saved now. Like a template, it is changed online only (ADR-0023). */
+  readonly writable = computed(() => this.status.online() && this.status.reachable());
 
   /**
    * Does nothing without a radio: a request that cannot succeed is no news about the server. The radio
@@ -49,6 +53,16 @@ export class FocusService {
       return;
     }
     this.status.changed();
+  }
+
+  previewBaseWeek(week: BaseWeek): Promise<PlanChange[]> {
+    return this.api.previewBaseWeek(week);
+  }
+
+  /** Saves the base week, and fetches the weeks that follow from it. */
+  async saveBaseWeek(week: BaseWeek): Promise<void> {
+    await this.api.saveBaseWeek(week);
+    await this.refresh();
   }
 
   /**

@@ -1,5 +1,5 @@
 import { FocusChange, QueuedFocusChange } from './focus-changes';
-import { AllowedMoment, FixedHours, FocusBlock, FocusWeeks, Topic } from './focus';
+import { AllowedMoment, BlockDefinition, FixedHours, FocusBlock, FocusWeeks, Topic } from './focus';
 
 /** Builders for tests. Imported only by `*.spec.ts`. */
 
@@ -10,10 +10,25 @@ export function aTopic(overrides: Partial<Topic> = {}): Topic {
     id: `topic-${++minted}`,
     name: 'Piano',
     active: true,
+    removed: false,
     whenMissed: 'LAPSE',
     shows: 'NONE',
     context: null,
     givesWay: false,
+    definitions: [],
+    ...overrides,
+  };
+}
+
+/** Every Wednesday at 18:00, for an hour. */
+export function aDefinition(overrides: Partial<BlockDefinition> = {}): BlockDefinition {
+  return {
+    id: `definition-${++minted}`,
+    weekday: 'WEDNESDAY',
+    minutes: 60,
+    start: '18:00',
+    label: null,
+    reminder: null,
     ...overrides,
   };
 }
@@ -69,6 +84,7 @@ export function anAllowedMoment(overrides: Partial<AllowedMoment> = {}): Allowed
 export function someWeeks(overrides: Partial<FocusWeeks> = {}): FocusWeeks {
   return {
     monday: '2026-05-11',
+    revision: 'revision-1',
     topics: [],
     fixedHours: [],
     allowedMoments: [],

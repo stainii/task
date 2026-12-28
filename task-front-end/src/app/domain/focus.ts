@@ -30,12 +30,26 @@ export interface Topic {
   readonly name: string;
   /** False when it is paused. */
   readonly active: boolean;
+  /** It is still here for the blocks it had. It is never active. */
+  readonly removed: boolean;
   readonly whenMissed: 'RESCHEDULE' | 'LAPSE';
   /** Which open tasks its blocks show. */
   readonly shows: 'NONE' | 'CONTEXT' | 'REST';
   /** Set only when it shows the tasks of one context. */
   readonly context: string | null;
   readonly givesWay: boolean;
+  /** Its blocks in the base week, in no particular order. The dated ones are in {@link FocusWeeks}. */
+  readonly definitions: readonly BlockDefinition[];
+}
+
+/** One block of the base week. Has either a start or a label. Only a label may have a reminder time. */
+export interface BlockDefinition {
+  readonly id: string;
+  readonly weekday: Weekday;
+  readonly minutes: number;
+  readonly start: string | null;
+  readonly label: string | null;
+  readonly reminder: string | null;
 }
 
 export interface FixedHours {
@@ -74,6 +88,8 @@ export interface AllowedMoment {
 export interface FocusWeeks {
   /** The first day of the two weeks below. */
   readonly monday: IsoDate;
+  /** Which base week this is. Null when it was stored before the server sent one. */
+  readonly revision: string | null;
   /** Highest priority first. */
   readonly topics: readonly Topic[];
   readonly fixedHours: readonly FixedHours[];

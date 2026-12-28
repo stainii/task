@@ -32,7 +32,7 @@ final class TopicMother {
     }
 
     private static Topic topic(boolean active, BlockDefinition... blocks) {
-        return new Topic(UUID.randomUUID(), "Piano", 1, active, WhenMissed.RESCHEDULE, Shows.CONTEXT, "Piano", true,
+        return new Topic(UUID.randomUUID(), "Piano", 1, active, false, WhenMissed.RESCHEDULE, Shows.CONTEXT, "Piano", true,
                 Set.of(blocks), 0);
     }
 }

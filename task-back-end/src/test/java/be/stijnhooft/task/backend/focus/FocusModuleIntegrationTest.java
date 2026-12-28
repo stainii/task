@@ -70,19 +70,16 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
     private FocusChangeRepository changeRepository;
 
     @Autowired
-    private FocusPlanner focusPlanner;
-
-    @Autowired
     private Clock clock;
 
     @Test
     void plansThisWeekAndNextWeekAndNothingMoreTheSecondTime() {
         var topic = topicRepository.save(topic(at(MONDAY, "18:00"), labelled(SATURDAY, "Saturday afternoon", "13:30")));
-        var midweek = TestClock.atNoonOn(LocalDate.of(2026, 5, 13));
+        var monday = TestClock.atNoonOn(LocalDate.of(2026, 5, 11));
 
-        plannerAt(midweek).plan();
+        plannerAt(monday).plan();
         var planned = blocksOf(topic);
-        plannerAt(midweek).plan();
+        plannerAt(monday).plan();
 
         assertThat(planned)
                 .extracting(FocusBlock::day, FocusBlock::startTime, FocusBlock::label, FocusBlock::reminderTime)
@@ -120,6 +117,8 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
     void aNewWeekStartsAtMidnightInTheConfiguredZone() {
         var topic = topicRepository.save(topic(at(MONDAY, "18:00")));
 
+        plannerAt(TestClock.atNoonOn(LocalDate.of(2026, 6, 8))).plan();
+
         plannerAt(Clock.fixed(Instant.parse("2026-06-14T21:30:00Z"), TestClock.ZONE)).plan();
         assertThat(blocksOf(topic)).extracting(FocusBlock::day)
                 .containsExactlyInAnyOrder(LocalDate.of(2026, 6, 8), LocalDate.of(2026, 6, 15));
@@ -144,8 +143,8 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
                 UUID.randomUUID(), DayOfWeek.TUESDAY, LocalTime.of(9, 0), LocalTime.of(17, 30), "Work", 0));
         var moment = allowedMomentRepository.save(new AllowedMoment(
                 UUID.randomUUID(), DayOfWeek.THURSDAY, LocalTime.of(20, 30), topic.id(), 60, true, false, 0));
-        focusPlanner.plan();
-        var monday = LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(MONDAY));
+        var monday = thisMonday();
+        plannerAt(TestClock.atNoonOn(monday)).plan();
 
         var body = client().get()
                 .uri("/api/focus-weeks")
@@ -293,7 +292,7 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     private FocusBlock plannedBlock() {
         var topic = topicRepository.save(topic(at(MONDAY, "18:00")));
-        focusPlanner.plan();
+        plannerAt(TestClock.atNoonOn(thisMonday())).plan();
         return blocksOf(topic).getFirst();
     }
 
@@ -346,8 +345,12 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         return "$.changes[?(@.blockId=='%s')]".formatted(block.id());
     }
 
+    private LocalDate thisMonday() {
+        return LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(MONDAY));
+    }
+
     private FocusPlanner plannerAt(Clock clock) {
-        return new FocusPlanner(topicRepository, blockRepository, clock);
+        return new FocusPlanner(topicRepository, blockRepository, changeRepository, clock);
     }
 
     private List<FocusBlock> blocksOf(Topic topic) {

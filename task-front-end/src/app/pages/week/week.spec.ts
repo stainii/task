@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,6 +82,7 @@ describe('the Week screen', () => {
     fetches = 0;
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: NOW, useValue: () => now },
         { provide: AuthService, useValue: { token: () => Promise.resolve({ kind: 'unknown' }) } },
         { provide: SyncApi, useValue: {} },
@@ -102,6 +104,25 @@ describe('the Week screen', () => {
     await TestBed.inject(SyncService).stop();
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the blocks of a removed topic, and hides one without blocks', async () => {
+    const gone = { active: false, removed: true };
+    const choir = aTopic({ name: 'Choir', ...gone });
+    await render(
+      someWeeks({
+        topics: [piano, choir, aTopic({ name: 'Chess', ...gone })],
+        blocks: [aBlock(choir, { day: '2026-05-11' })],
+      }),
+    );
+
+    expect(spoken('[role=rowheader]')).toEqual(['Piano no blocks', 'Choir 0 of 1, removed']);
+  });
+
+  it('leads to the base week, also when there is none yet', async () => {
+    await render(someWeeks());
+
+    expect(element().querySelector('a')?.getAttribute('href')).toBe('/week/base');
   });
 
   it('shows a check, a dash, or the planned time or label, each with words to hear', async () => {

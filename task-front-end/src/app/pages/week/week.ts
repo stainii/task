@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { FocusBlock, FocusWeeks, Minute, Topic, weekOf } from '../../domain/focus';
 import { BlockState, HOUR, hourSchedule, TopicRow, WeekBlock, weekRows } from '../../domain/week';
@@ -27,7 +28,7 @@ const STATE_WORDS: Record<BlockState, string> = {
 @Component({
   selector: 'app-week',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Glyph],
+  imports: [Glyph, RouterLink],
   templateUrl: './week.html',
   styleUrl: './week.css',
 })
@@ -101,7 +102,8 @@ export class Week {
 
   protected count(row: TopicRow): string {
     const planned = row.planned === 0 ? [] : [`${row.done} of ${row.planned}`];
-    const words = row.topic.active ? planned : [...planned, 'paused'];
+    const state = row.topic.removed ? ['removed'] : row.topic.active ? [] : ['paused'];
+    const words = [...planned, ...state];
     return words.join(', ') || 'no blocks';
   }
 

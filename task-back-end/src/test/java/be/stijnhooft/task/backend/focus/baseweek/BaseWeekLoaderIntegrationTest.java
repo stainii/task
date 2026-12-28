@@ -21,8 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -60,6 +63,9 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
     private FocusBlockRepository blockRepository;
 
     @Autowired
+    private Clock clock;
+
+    @Autowired
     private JdbcClient jdbcClient;
 
     @BeforeEach
@@ -79,7 +85,7 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(topics).extracting(Topic::shows).containsExactly(Shows.CONTEXT, Shows.NONE, Shows.REST);
         assertThat(topics).allMatch(Topic::active);
         assertThat(fixedHoursRepository.count()).isEqualTo(4);
-        assertThat(plannedBlocks()).isEqualTo(14);
+        assertThat(blocksPlannedNextWeek()).isEqualTo(7);
         assertThat(allowedMomentRepository.findAll())
                 .extracting(AllowedMoment::weekday, AllowedMoment::startTime, AllowedMoment::topicId,
                         AllowedMoment::maxMinutes, AllowedMoment::costsFreeTime, AllowedMoment::duringFixedHours)
@@ -91,7 +97,7 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
         assertThatIllegalStateException().isThrownBy(() -> loader.load(EXAMPLE));
         assertThat(topicRepository.findAllByOrderByPriority()).isEqualTo(topics);
         assertThat(fixedHoursRepository.count()).isEqualTo(4);
-        assertThat(plannedBlocks()).isEqualTo(14);
+        assertThat(blocksPlannedNextWeek()).isEqualTo(7);
     }
 
     /// Each row breaks the example in one place. The message says where, and quotes nothing.
@@ -127,7 +133,9 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(fixedHoursRepository.count()).isZero();
     }
 
-    private int plannedBlocks() {
-        return blockRepository.findByDayBetween(LocalDate.of(2020, 1, 1), LocalDate.of(2100, 1, 1)).size();
+    /// Of this week it plans only what is still to come, so that depends on the day the test runs.
+    private int blocksPlannedNextWeek() {
+        var monday = LocalDate.now(clock).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        return blockRepository.findByDayBetween(monday, monday.plusDays(6)).size();
     }
 }

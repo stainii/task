@@ -132,7 +132,7 @@ function startJar(jar, args, options) {
 }
 
 /**
- * The example base week, because the app has no screen yet that makes one.
+ * The example base week, so that no test has to make one.
  *
  * The command refuses when there is a base week already. That is every run but the first, and it is fine.
  *

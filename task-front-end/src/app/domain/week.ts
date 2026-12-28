@@ -39,14 +39,14 @@ export interface TopicRow {
   readonly days: readonly TopicDay[];
 }
 
-/** Every topic, highest priority first. One without a block these days has a row as well. */
+/** Every topic, highest priority first. One without a block these days has a row as well, unless it was removed. */
 export function weekRows(
   weeks: FocusWeeks,
   days: readonly IsoDate[],
   today: IsoDate,
 ): readonly TopicRow[] {
   const week = days.map((day) => ({ day, blocks: blocksOf(dayLine(weeks, day), today) }));
-  return weeks.topics.map((topic) => {
+  const rows = weeks.topics.map((topic) => {
     const own = week.map(({ day, blocks }) => ({
       day,
       blocks: blocks.filter((block) => block.topic === topic),
@@ -59,6 +59,7 @@ export function weekRows(
       days: own,
     };
   });
+  return rows.filter(({ topic, planned }) => !topic.removed || planned > 0);
 }
 
 function blocksOf(entries: readonly DayEntry[], today: IsoDate): readonly WeekBlock[] {
