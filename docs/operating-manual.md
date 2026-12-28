@@ -410,7 +410,8 @@ unzip -j task-backup-<stamp>.zip production.env -d /tmp/dogfood && chmod 600 /tm
 TASK_ENV_FILE=/tmp/dogfood/production.env deploy/restore.sh scratch task-backup-<stamp>.zip
 ```
 
-It prints the port it published and the throwaway superuser password. Keep both.
+It prints the port it published, and the name and password of the throwaway superuser. The name is
+new on every run. Keep all three.
 
 **4. The import, pointed at that scratch cluster.** `spring-boot-docker-compose` would otherwise
 start the dev stack and import into *that*, which is the mistake this step is written to prevent:
@@ -441,7 +442,7 @@ stored-versus-folded diff is the only thing that says the copy is faithful. The 
 expects and the date stamp in the name it makes you type back:
 
 ```bash
-docker exec task-restore-scratch pg_dumpall -U postgres | gzip -c > dump.sql.gz
+docker exec task-restore-scratch pg_dumpall -U <scratch-user> | gzip -c > dump.sql.gz
 zip -j task-dogfood-<stamp>.zip dump.sql.gz deploy/compose.yaml /tmp/dogfood/production.env
 ```
 
@@ -554,7 +555,7 @@ and because it exercises the restore path it doubles as a rehearsal for
 
 ```bash
 deploy/restore.sh scratch ~/task-backups/task-backup-<stamp>.zip
-# it prints a JDBC URL; point the candidate migration at that, not at production
+# it prints a JDBC URL, a user and a password; point the candidate migration at those, not at production
 ```
 
 ### Installing the timer, once

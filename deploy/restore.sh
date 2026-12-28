@@ -56,18 +56,27 @@ scratch() {
     dump_file="$(extract_dump "$source_file" "$work")"
     image="$(postgres_image)"
 
+    # The bootstrap superuser is generated per run, for the reason live() explains below: the dump
+    # drops every role it holds, and Postgres refuses to drop the role that is loading it. This was
+    # `postgres` until production's cluster gained a role by that name.
+    #
+    # POSTGRES_DB is set because the image otherwise creates an empty database named after the user.
+    # The dogfood refresh dumps this cluster again, so that database would travel to the box.
+    local bootstrap="scratch_$RANDOM$RANDOM"
     local password="scratch-$RANDOM$RANDOM"
     say "scratch: starting $image"
     docker rm --force "$SCRATCH_CONTAINER" >/dev/null 2>&1 || true
     docker run --detach --name "$SCRATCH_CONTAINER" \
+        --env POSTGRES_USER="$bootstrap" \
         --env POSTGRES_PASSWORD="$password" \
+        --env POSTGRES_DB=postgres \
         --publish 127.0.0.1:0:5432 \
         "$image" >/dev/null
 
-    wait_for_postgres "$SCRATCH_CONTAINER" postgres
+    wait_for_postgres "$SCRATCH_CONTAINER" "$bootstrap"
 
     gunzip --stdout "$dump_file" \
-        | docker exec --interactive "$SCRATCH_CONTAINER" psql --username postgres --quiet \
+        | docker exec --interactive "$SCRATCH_CONTAINER" psql --username "$bootstrap" --quiet \
               --set ON_ERROR_STOP=1 --dbname postgres >/dev/null \
         || die "the dump did not restore"
     rm -rf "$work"
@@ -78,7 +87,7 @@ scratch() {
     cat <<EOF
 
     jdbc:postgresql://localhost:$port/$(env_value POSTGRES_DB)
-    user postgres, password $password
+    user $bootstrap, password $password
 
     Run a candidate migration against it, poke at it, then throw it away:
         docker rm --force $SCRATCH_CONTAINER
