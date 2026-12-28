@@ -36,6 +36,10 @@ public class TestClock extends Clock {
         this.instant = date.atTime(LocalTime.NOON).atZone(zone).toInstant();
     }
 
+    public void moveTo(Instant instant) {
+        this.instant = instant;
+    }
+
     public LocalDate today() {
         return LocalDate.now(this);
     }

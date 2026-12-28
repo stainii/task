@@ -28,11 +28,11 @@
   </p>
 }
 
-<section class="setting" aria-label="Daily notification">
+<section class="setting" aria-label="Notifications">
   @if (pushAvailable) {
     <label class="toggle">
       <input class="push" type="checkbox" [checked]="pushEnabled()" (change)="togglePush()" />
-      <span>Tell me at 07:30 what is due today</span>
+      <span>Tell me at 07:30 what is due today, and when a focus block starts</span>
     </label>
 
     <!--

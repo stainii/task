@@ -616,7 +616,7 @@ export class LocalStore {
   }
 
   /**
-   * Whether **this device** asked for the 07:30 push (ADR-0012), defaulting to no.
+   * Whether **this device** asked for push (ADR-0012), defaulting to no.
    *
    * Not derivable from the browser's own state, which is why it is stored at all: notification
    * permission survives the toggle being turned off, so *permission is granted* cannot be the

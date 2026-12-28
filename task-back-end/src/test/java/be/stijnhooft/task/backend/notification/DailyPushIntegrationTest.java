@@ -1,12 +1,12 @@
 package be.stijnhooft.task.backend.notification;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
+import be.stijnhooft.task.backend.focus.StartingBlocks;
+import be.stijnhooft.task.backend.notification.StubPushService.Received;
 import be.stijnhooft.task.backend.notification.domain.PushSubscription;
 import be.stijnhooft.task.backend.notification.repository.PushSubscriptionRepository;
 import be.stijnhooft.task.backend.notification.service.DailyPushService;
 import be.stijnhooft.task.backend.task.DueTasks;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,14 +15,11 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,6 +53,9 @@ class DailyPushIntegrationTest extends AbstractIntegrationTestCases {
 
     @MockitoBean
     private DueTasks dueTasks;
+
+    @MockitoBean
+    private StartingBlocks startingBlocks;
 
     private StubPushService pushService;
 
@@ -187,44 +187,5 @@ class DailyPushIntegrationTest extends AbstractIntegrationTestCases {
     }
 
     private record Device(String endpoint, String endpointPath) {
-    }
-
-    private record Received(String path, Map<String, String> headers, byte[] body) {
-    }
-
-    /// A push service in twenty lines: it accepts anything, remembers what it was sent, and can be
-    /// told to answer with a status instead.
-    private final class StubPushService {
-
-        private final HttpServer server;
-        private final List<Received> received = new CopyOnWriteArrayList<>();
-        private volatile int status = 201;
-
-        private StubPushService() throws IOException {
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/push/", this::handle);
-            server.start();
-        }
-
-        private void handle(HttpExchange exchange) throws IOException {
-            var body = exchange.getRequestBody().readAllBytes();
-            var headers = exchange.getRequestHeaders().entrySet().stream()
-                    .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getFirst()));
-            received.add(new Received(exchange.getRequestURI().getPath(), headers, body));
-            exchange.sendResponseHeaders(status, -1);
-            exchange.close();
-        }
-
-        private void answerWith(int status) {
-            this.status = status;
-        }
-
-        private String endpointFor(String id) {
-            return "http://127.0.0.1:" + server.getAddress().getPort() + "/push/" + id;
-        }
-
-        private void stop() {
-            server.stop(0);
-        }
     }
 }

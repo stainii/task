@@ -2,6 +2,10 @@
 |===
 |Base package
 |`be.stijnhooft.task.backend.focus`
+|Spring components
+|_Services_
+
+* `b.s.t.b.f.StartingBlocks` (via `b.s.t.b.f.service.StartingBlocksService`)
 |Properties
 |* `task.base-week.file` -- `java.nio.file.Path`. the base week to load. It holds the owner's data, so it stays outside this repository
 |===

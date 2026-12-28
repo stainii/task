@@ -47,14 +47,16 @@ task:
         username: ${PORTAL_PG_USER:postgres}
         password: ${PORTAL_PG_PASSWORD:portal}
 
-    # Neither schedule may fire during an import. The due check would see freshly written templates
+    # No schedule may fire during an import. The due check would see freshly written templates
     # with years of history behind them and start creating tasks in the middle of a
-    # truncate-and-rebuild; the 07:30 push would announce them. Both are switched off by their own
+    # truncate-and-rebuild; the 07:30 push would announce them. All are switched off by their own
     # property rather than by disabling scheduling, which is the trap SchedulingConfig was created
     # to remove - `task.due-check.enabled=false` used to disable scheduling itself.
   due-check:
     enabled: false
   daily-push:
+    enabled: false
+  block-push:
     enabled: false
   focus-planning:
     enabled: false

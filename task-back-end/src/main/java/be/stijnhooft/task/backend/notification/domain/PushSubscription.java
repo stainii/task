@@ -7,13 +7,13 @@ import org.springframework.data.annotation.Version;
 import java.time.Instant;
 import java.util.UUID;
 
-/// **One device's registration to receive the daily notification** — and the only thing this
+/// **One device's registration to receive notifications** — and the only thing this
 /// application persists about notifications at all
 /// ([ADR-0012](../../../../../../../../docs/adr/0012-one-push-at-0730-derived-not-stored.md)).
 ///
 /// There is no notification entity, no inbox, no read state and no `published` flag. Portal needed
 /// all of that because a notification was a message *in flight* between two services over RabbitMQ;
-/// inside one deployable a notification is a projection of the tasks due that day, computed at 07:30
+/// inside one deployable a notification is a projection of the tasks or focus blocks of that moment
 /// and not remembered. Portal's 8,201 rows bought a 4% read rate.
 ///
 /// A record, like every other entity here since [#45](https://github.com/stainii/task/issues/45):

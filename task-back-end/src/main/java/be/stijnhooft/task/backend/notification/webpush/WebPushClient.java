@@ -13,7 +13,7 @@ import java.time.Duration;
 
 /// **The one thing that leaves the box.**
 ///
-/// One `POST` per device per day to whatever push service that device's browser named, carrying a
+/// One `POST` per device per notification to whatever push service that device's browser named, carrying a
 /// body only that device can read. ADR-0012 accepted this knowingly: it is the only outbound
 /// dependency in the application, and ADR-0009's *no infrastructure at all* survives it because
 /// there is nothing here we run.
@@ -22,12 +22,6 @@ import java.time.Duration;
 /// push services speak. See [WebPushEncryption] for why there is no library underneath it.
 @Slf4j
 public class WebPushClient {
-
-    /// How long the push service should hold a message for a device that is offline. Four hours:
-    /// the message says *what is due today* and a phone switched on in the evening is better served
-    /// by the overview than by a morning notification arriving at dinner. It is not zero, because a
-    /// phone in a pocket at 07:30 is the normal case, not an edge one.
-    private static final Duration TIME_TO_LIVE = Duration.ofHours(4);
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
@@ -47,7 +41,9 @@ public class WebPushClient {
     /// **Nothing is thrown for a dead subscription or a failed send.** The caller loops over every
     /// device, and an exception per device is how one dead phone stops the other from being told
     /// what is due - the same failure `DueTemplateChecker` catches per template.
-    public PushOutcome send(PushTarget target, byte[] payload) {
+    ///
+    /// @param timeToLive how long the push service should hold the message for a device that is offline
+    public PushOutcome send(PushTarget target, byte[] payload, Duration timeToLive) {
         URI endpoint;
         try {
             endpoint = URI.create(target.endpoint());
@@ -67,7 +63,7 @@ public class WebPushClient {
                     .header("Authorization", vapidSigner.authorizationHeaderFor(endpoint))
                     .header("Content-Encoding", "aes128gcm")
                     .header("Content-Type", "application/octet-stream")
-                    .header("TTL", String.valueOf(TIME_TO_LIVE.toSeconds()))
+                    .header("TTL", String.valueOf(timeToLive.toSeconds()))
                     // RFC 8030: this message is worth waking a dozing device for, and no more.
                     .header("Urgency", "normal")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body))

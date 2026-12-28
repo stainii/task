@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Optional;
 import java.util.UUID;
 
 /// One dated block, as the server planned it. Its times are local times, not instants.
@@ -28,6 +29,20 @@ public record FocusBlock(
         var today = now.toLocalDate();
         return day.isBefore(today)
                 || day.equals(today) && startTime != null && !startTime.isAfter(now.toLocalTime());
+    }
+
+    /// The new time of a block that was moved, else its start time or its reminder time.
+    /// Empty when it has no time, or when it is no longer open.
+    public Optional<LocalDateTime> startOrReminder(BlockOutcome outcome) {
+        if (outcome.status() != BlockStatus.OPEN) {
+            return Optional.empty();
+        }
+        var movedTo = outcome.day();
+        var movedStart = outcome.start();
+        if (movedTo != null && movedStart != null) {
+            return Optional.of(movedTo.atTime(movedStart));
+        }
+        return Optional.ofNullable(startTime != null ? startTime : reminderTime).map(day::atTime);
     }
 
     /// Refuses a move past midnight, or out of the week of this block, so that a bad week does not become next

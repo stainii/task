@@ -131,7 +131,7 @@ describe('the status screen', () => {
     );
   });
 
-  it('turns the 07:30 push on from an explicit tap, and never before', async () => {
+  it('turns push on from an explicit tap, and never before', async () => {
     const screen = await render();
 
     // Nothing was asked for by arriving. Chrome is harsh about a dismissed prompt and recovering a
@@ -145,6 +145,12 @@ describe('the status screen', () => {
     expect(pushCalls).toEqual(['enable']);
     expect(toggle().checked).toBe(true);
     expect(screen.querySelector('.push-blocked')).toBeNull();
+  });
+
+  it('says that the one toggle also covers the start of a focus block', async () => {
+    const screen = await render();
+
+    expect(screen.querySelector('.toggle')?.textContent).toContain('when a focus block starts');
   });
 
   it('turns it off again', async () => {
