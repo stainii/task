@@ -175,7 +175,7 @@ need them; swiping and template firing are not covered end to end at all.
 | `expired-token-stalls.spec.ts` | a refused patch stalls and prompts, and survives the redirect to Keycloak and back |
 | `stream-resume.spec.ts` | a stranded device catches up on exactly what it missed — no gap, no duplicate |
 | `focus-tick-offline.spec.ts` | a block ticked off or moved offline leaves its own queue, and reaches a second device that has no stream for it |
-| `week-fits.spec.ts` | the Week screen, the block sheet and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
+| `week-fits.spec.ts` | the Week screen, the block sheet, the Base week screen and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
 
 ```bash
 cd task-front-end && npm run e2e
@@ -191,7 +191,7 @@ Three rules the suite is written to, each of which cost a debugging session:
 - **Assert only on data you created, by name.** The stack is shared and nothing is cleaned between
   runs; the database holds years of real tasks. Nothing here counts rows or reads the overview's
   panels, because whether a row is on screen depends on the band cap and which folds are open.
-  The focus test is the exception: no screen can create a block yet. It ticks off or moves a
+  The focus test is the exception: a save of the base week replans the shared week. It ticks off or moves a
   block of `task-back-end/base-week.example.json`, which `stack.mjs` loads, and undoes that at the end.
   It counts the blocks of one day, because a block has no name of its own.
 - **Prove the fault you claim to have injected.** `setOffline(true)` does not close an *established*

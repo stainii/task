@@ -116,6 +116,17 @@ An edit to the base week reaches a planned block only if all three are true:
 - no change that counts exists for it;
 - it is in this week or the next.
 
+*Refined by [#109](https://github.com/stainii/task/issues/109):* planning compares the blocks with the base
+week, and adds, changes or removes what differs. The hourly run and a save use the same code.
+
+- **A block that has started is never added.** A topic that starts on Wednesday does not begin with a missed
+  Monday.
+- **A definition gives at most one block a week.** When its block of this week stays, because it has started
+  or was changed, a new weekday counts from next week.
+- **A block with only a label has no moment to start at.** It counts as started when its day is over.
+- **A change that was undone does not hold a block.** When such a block is removed, its changes go with it.
+  This is the only case in which a change is deleted.
+
 Past blocks therefore never change. Fixed hours have no date and no history, so an old week is drawn
 with today's fixed hours. That is accepted: they are background.
 
@@ -190,6 +201,19 @@ templates holds here too: a rule keeps running while you are away.
 
 Pausing a topic stops its planning. Removing a topic hides it and keeps its blocks, so old weeks
 still add up.
+
+*Added by [#109](https://github.com/stainii/task/issues/109):*
+
+- **One save replaces the whole base week**, with `PUT /api/base-week`. Two topics can then change places, or
+  hand over *the rest*, in one step. `POST /api/base-week/preview` says what the save would change in this week
+  and the next, and saves nothing.
+- **An edit names the base week it started from.** The server refuses it with a `409` when another device
+  saved in the meantime. Without that, the edit would remove what the other device added.
+- **The client reads the base week from the answer it holds already.** So the screen can be read without a
+  connection.
+- **Pausing or removing a topic also clears its blocks that are still to come**, by the three conditions
+  above. A removed topic is sent only while the two weeks have a block of it.
+- **Two topics cannot have the same name**, as in the file with the first week.
 
 ### Two folds, one set of fixtures
 

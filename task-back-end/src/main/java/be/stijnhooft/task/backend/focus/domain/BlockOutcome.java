@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 /// What became of a block.
 ///
-/// The rules in [#after] exist twice: here and in the front-end's `focus-changes.ts`. Every rule has a
+/// The rules in [#after] and [#thatCount] exist twice: here and in the front-end's `focus-changes.ts`. Every rule has a
 /// file in `/focus-fixtures/`, which both sides run.
 ///
 /// @param reason set only when the block is not done, and even then optional
@@ -29,32 +30,36 @@ public record BlockOutcome(
             .<FocusChange, Instant>comparing(FocusChange::dateTime)
             .thenComparing(change -> change.id().toString());
 
-    /// Applies all changes of one block, in whatever order they arrived.
-    ///
-    /// It walks from the newest to the oldest. A void only removes an earlier change, so this order meets
-    /// the void first. The first status that was not voided wins, and so does the first move.
+    /// Applies all changes of one block, in whatever order they arrived. The newest status wins, and so does
+    /// the newest move.
     public static BlockOutcome after(List<FocusChange> changes) {
-        var voided = new HashSet<UUID>();
-        FocusChange status = null;
-        FocusChange move = null;
-        for (var change : changes.stream().sorted(ORDER.reversed()).toList()) {
-            if (voided.contains(change.id())) {
-                continue;
-            }
-            if (change.voids() != null) {
-                voided.add(change.voids());
-            }
-            if (status == null && change.status() != null) {
-                status = change;
-            }
-            if (move == null && change.day() != null) {
-                move = change;
-            }
-        }
+        var counting = thatCount(changes);
+        var status = counting.stream().filter(change -> change.status() != null).findFirst().orElse(null);
+        var move = counting.stream().filter(change -> change.day() != null).findFirst().orElse(null);
         return new BlockOutcome(
                 status == null || status.status() == null ? BlockStatus.OPEN : status.status(),
                 status == null ? null : status.reason(),
                 move == null ? null : move.day(),
                 move == null ? null : move.start());
+    }
+
+    /// The changes that set something and were not undone, newest first.
+    ///
+    /// It walks from the newest to the oldest. A void only removes an earlier change, so this order meets
+    /// the void first.
+    public static List<FocusChange> thatCount(List<FocusChange> changes) {
+        var voided = new HashSet<UUID>();
+        var counting = new ArrayList<FocusChange>();
+        for (var change : changes.stream().sorted(ORDER.reversed()).toList()) {
+            if (voided.contains(change.id())) {
+                continue;
+            }
+            if (change.voids() == null) {
+                counting.add(change);
+            } else {
+                voided.add(change.voids());
+            }
+        }
+        return counting;
     }
 }

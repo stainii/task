@@ -15,6 +15,7 @@ import java.util.UUID;
 ///
 /// @param priority  1 is the most important
 /// @param active    a paused topic keeps its blocks, but gets no new ones
+/// @param removed   a removed topic is hidden. It is kept for the blocks it had, and it is never active
 /// @param context   set only when the topic shows the tasks of one context
 /// @param givesWay  whether its blocks may be cleared for a task that is due today
 @Table("focus_topic")
@@ -23,6 +24,7 @@ public record Topic(
         String name,
         int priority,
         boolean active,
+        boolean removed,
         WhenMissed whenMissed,
         Shows shows,
         @Nullable String context,
@@ -32,6 +34,16 @@ public record Topic(
 
     public Topic {
         blockDefinitions = Set.copyOf(blockDefinitions);
+    }
+
+    /// Hidden, and without a base week. The blocks it had stay.
+    public Topic remove() {
+        return new Topic(id, name, priority, false, true, whenMissed, shows, context, givesWay, Set.of(), version);
+    }
+
+    public Topic withVersion(long version) {
+        return new Topic(id, name, priority, active, removed, whenMissed, shows, context, givesWay,
+                blockDefinitions, version);
     }
 
     /// The blocks this topic gets in the week that starts on the given Monday.

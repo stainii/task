@@ -91,7 +91,7 @@ class BaseWeekLoader {
                 .map(block -> new BlockDefinition(UUID.randomUUID(), block.weekday(), block.minutes(),
                         block.start(), block.label(), block.reminder()))
                 .collect(Collectors.toSet());
-        return new Topic(UUID.randomUUID(), entry.name(), priority, true, entry.whenMissed(), entry.shows(),
+        return new Topic(UUID.randomUUID(), entry.name(), priority, true, false, entry.whenMissed(), entry.shows(),
                 entry.context(), entry.givesWay(), definitions, 0);
     }
 

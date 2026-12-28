@@ -192,6 +192,16 @@ ul {
   }
 }
 
+.base-week {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+  padding-block: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-accent);
+}
+
 /* Three rows that all days share: the name, the blocks without a time, and the hours. */
 .schedule {
   display: grid;

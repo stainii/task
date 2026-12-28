@@ -356,10 +356,10 @@ order of the topics is their priority, highest first. A block has a `start`, or 
 optional `reminder`. An allowed moment is where a block may move to. Its `topic`, `maxMinutes`,
 `costsFreeTime` and `duringFixedHours` are optional.
 
-**It loads once.** When a topic exists it refuses, and the first week stays as it is. So a week that was
-loaded before [#108](https://github.com/stainii/task/issues/108) has no allowed moments. The app then proposes
-none, until [#109](https://github.com/stainii/task/issues/109) lets you add them in the app. A file with a
-mistake is refused whole, and the message names the place in the file. Delete the file from the box
+**It loads once.** When a topic exists it refuses, and the first week stays as it is. After that you change
+the week in the app: **Week → Change the base week**. A week that was loaded before
+[#108](https://github.com/stainii/task/issues/108) has no allowed moments, and that is where you add them. A
+file with a mistake is refused whole, and the message names the place in the file. Delete the file from the box
 afterwards.
 
 To try it on a laptop, from `task-back-end/`:

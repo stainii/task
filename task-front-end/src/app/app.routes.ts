@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { BaseWeekPage } from './pages/base-week/base-week';
 import { Focus } from './pages/focus/focus';
 import { Overview } from './pages/overview/overview';
 import { Status } from './pages/status/status';
@@ -25,6 +26,12 @@ export const routes: Routes = [
   { path: 'in/:value', component: Overview, title: 'Tasks' },
   { path: 'focus', component: Focus, title: 'Focus' },
   { path: 'week', component: Week, title: 'Week' },
+  {
+    path: 'week/base',
+    component: BaseWeekPage,
+    title: 'Base week',
+    canDeactivate: [(page: BaseWeekPage) => page.canLeave()],
+  },
   { path: 'templates', component: Templates, title: 'Templates' },
   // `new` is a template id the server will never mint, so authoring a fresh one is the same route
   // as editing an existing one rather than a second component with the same form in it.

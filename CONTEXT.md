@@ -537,7 +537,7 @@ Resolved in [#67](https://github.com/stainii/task/issues/67),
 
 **Something you want to give time to** — "guitar", "sport", "tasks". It has a name, a priority, and a
 rule for a missed block: offer a free moment in the same week, or let it lapse. A topic is active or
-paused.
+paused. A removed topic is hidden, but the blocks it had stay.
 
 It also says which open tasks its blocks show: none, those of one **context**, or the rest. And it
 says whether its blocks **give way** to tasks that are due today.
@@ -552,7 +552,7 @@ Resolved in [#104](https://github.com/stainii/task/issues/104),
 
 **The week as you mean it to be**, which repeats until you change it. It holds the block definitions,
 the **fixed hours**, and the **allowed moments** a block may move to. Editing it changes blocks that are still to
-come, never past ones.
+come, never past ones or ones you changed yourself. It is saved as a whole, and only with a connection.
 
 Resolved in [#104](https://github.com/stainii/task/issues/104),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
@@ -595,7 +595,7 @@ Resolved in [#104](https://github.com/stainii/task/issues/104),
 ### Focus change
 
 **A record of what you did to a focus block**: ticked it off, skipped it, moved it, or undid one of
-these. The client makes it, it is append-only, and it waits in its own queue until the server accepts
+these. The client makes it, it never changes, and it waits in its own queue until the server accepts
 it. A block's state is its plan with its changes applied.
 
 It follows the rules of a **task patch** and is not one. An act that touches two blocks is one change.

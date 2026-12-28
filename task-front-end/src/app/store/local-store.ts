@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
-import { AllowedMoment, FocusWeeks } from '../domain/focus';
+import { AllowedMoment, FocusWeeks, Topic } from '../domain/focus';
 import { FocusChange, QueuedFocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -364,8 +364,9 @@ export class LocalStore {
     const contexts = await this.contexts();
     return {
       ...weeks,
+      revision: (weeks as Partial<FocusWeeks>).revision ?? null,
       allowedMoments: allowedMomentsOf(weeks),
-      topics: weeks.topics.map((topic) => ({
+      topics: weeks.topics.map(completeTopic).map((topic) => ({
         ...topic,
         context: topic.context === null ? null : spelledAs(contexts, topic.context),
       })),
@@ -770,6 +771,11 @@ function complete(change: FocusChange): FocusChange {
 /** Weeks that were stored before #108 have none. */
 function allowedMomentsOf(weeks: FocusWeeks): readonly AllowedMoment[] {
   return (weeks as Partial<FocusWeeks>).allowedMoments ?? [];
+}
+
+/** A topic that was stored before #109 says nothing about its base week. */
+function completeTopic(topic: Topic): Topic {
+  return { ...{ removed: false, definitions: [] }, ...topic };
 }
 
 interface Held {

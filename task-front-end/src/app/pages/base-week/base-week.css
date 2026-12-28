@@ -1,0 +1,342 @@
+:host {
+  display: block;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+h2,
+h3,
+h4,
+p,
+ul {
+  margin: 0;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  margin-top: 24px;
+  font-size: 16px;
+}
+
+h4 {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+.back {
+  display: inline-block;
+  padding-block: 8px;
+  font-size: 14px;
+  color: var(--app-accent);
+}
+
+.note,
+.detail {
+  font-size: 14px;
+  color: var(--app-muted);
+}
+
+.items {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+}
+
+.item {
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+}
+
+.summary {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 36px 8px 12px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+/* The button says in words that it opens, so a screen reader skips the arrow. */
+.summary::after {
+  content: '▾' / '';
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--app-muted);
+  transform: translateY(-50%);
+}
+
+.summary[aria-expanded='true']::after {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.title {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.title,
+.detail {
+  overflow-wrap: anywhere;
+}
+
+.topic .title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--topic);
+  border-radius: 50%;
+}
+
+fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 12px;
+  border: 0;
+}
+
+.pairs,
+.blocks li {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.blocks {
+  display: grid;
+  gap: 12px;
+}
+
+.blocks li {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: var(--app-bg);
+  border-radius: 10px;
+}
+
+.blocks .field > * {
+  background: var(--app-surface);
+}
+
+.blocks .field > span {
+  background: none;
+}
+
+.field {
+  display: grid;
+  align-content: end;
+  gap: 3px;
+}
+
+.field > span {
+  font-size: 13px;
+  color: var(--app-muted);
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  /* 16px, or a phone zooms in on the field. */
+  font: inherit;
+  font-size: 16px;
+  color: var(--app-ink);
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--app-accent);
+}
+
+fieldset button,
+.add,
+.bar button,
+.sheet button {
+  min-height: 44px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-accent);
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.verbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-line);
+}
+
+fieldset .remove,
+.bar .remove {
+  color: var(--app-cancel);
+}
+
+fieldset:disabled,
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The fieldset fades as a whole, so what is in it must not fade twice. */
+fieldset:disabled button {
+  opacity: 1;
+}
+
+.bar .primary,
+.sheet .primary {
+  color: var(--app-bg);
+  background: var(--app-accent);
+  border-color: transparent;
+}
+
+.warning {
+  padding: 10px 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--app-queued);
+  background: var(--app-queued-bg);
+  border: 1px solid var(--app-queued-line);
+  border-radius: 10px;
+}
+
+section > .warning {
+  margin-top: 10px;
+}
+
+/* It stays in reach while the form scrolls. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  padding-block: 10px;
+  background: var(--app-bg);
+  border-top: 1px solid var(--app-line);
+}
+
+.problems,
+.leave p {
+  flex-basis: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.problems {
+  max-height: 30dvh;
+  overflow-y: auto;
+  color: var(--app-overdue);
+}
+
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--app-z-page-scrim);
+  padding: 0;
+  background: light-dark(rgb(0 0 0 / 32%), rgb(0 0 0 / 56%));
+  border: 0;
+  cursor: default;
+}
+
+.sheet {
+  position: fixed;
+  z-index: var(--app-z-page-dialog);
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 88dvh;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-line);
+  border-radius: 14px 14px 0 0;
+}
+
+.sheet h3 {
+  margin-top: 6px;
+}
+
+.sheet button {
+  flex: none;
+}
+
+.changes {
+  display: grid;
+  gap: 6px;
+}
+
+.changes li {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.kind {
+  color: var(--app-muted);
+}
+
+@media (min-width: 780px) {
+  .sheet {
+    inset: 50% auto auto 50%;
+    width: min(520px, calc(100% - 48px));
+    padding: 22px;
+    border: 1px solid var(--app-line);
+    border-radius: 14px;
+    transform: translate(-50%, -50%);
+  }
+}

@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
@@ -21,6 +22,13 @@ public record FocusBlock(
         @Nullable LocalTime reminderTime) {
 
     private static final int MINUTES_PER_DAY = 24 * 60;
+
+    /// A block without a start time has no moment to start at. So it counts as started when its day is over.
+    public boolean hasStartedAt(LocalDateTime now) {
+        var today = now.toLocalDate();
+        return day.isBefore(today)
+                || day.equals(today) && startTime != null && !startTime.isAfter(now.toLocalTime());
+    }
 
     /// Refuses a move past midnight, or out of the week of this block, so that a bad week does not become next
     /// week's debt.
@@ -41,7 +49,7 @@ public record FocusBlock(
         }
     }
 
-    private static LocalDate mondayOf(LocalDate date) {
+    static LocalDate mondayOf(LocalDate date) {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 }
