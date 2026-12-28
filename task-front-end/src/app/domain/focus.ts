@@ -1,5 +1,7 @@
 import { isDue, startedWork } from './bands';
-import { addDays, daysUntil, IsoDate } from './dates';
+import { addDays, daysUntil, IsoDate, today as dayOf } from './dates';
+import { BlockStatus, FocusChange, statusAfter } from './focus-changes';
+import { closedAt } from './fold';
 import { Task } from './task';
 
 /**
@@ -62,6 +64,8 @@ export interface FocusWeeks {
   readonly topics: readonly Topic[];
   readonly fixedHours: readonly FixedHours[];
   readonly blocks: readonly FocusBlock[];
+  /** What was done to the blocks above, in no particular order. */
+  readonly changes: readonly FocusChange[];
 }
 
 const DAYS_HELD = 14;
@@ -93,6 +97,11 @@ export function minuteOf(time: string): Minute {
   return hours * 60 + minutes;
 }
 
+/** The minute this clock stands on, in the browser's own zone. */
+export function minuteAt(now: Date): Minute {
+  return now.getHours() * 60 + now.getMinutes();
+}
+
 /** One line of a day: background, or a block with its topic. */
 export type DayEntry =
   | { readonly kind: 'fixed'; readonly at: Minute; readonly hours: FixedHours }
@@ -101,18 +110,21 @@ export type DayEntry =
       readonly at: Minute;
       readonly block: FocusBlock;
       readonly topic: Topic;
+      readonly status: BlockStatus;
     };
 
 /** A day from morning to evening. */
 export function dayLine(weeks: FocusWeeks, day: IsoDate): readonly DayEntry[] {
   const weekday = WEEKDAYS[weekdayIndex(day)];
   const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
+  const statusOf = statusesOf(weeks);
 
   const entries: DayEntry[] = [];
   for (const block of weeks.blocks) {
     const topic = topics.get(block.topicId);
     if (block.day === day && topic !== undefined) {
-      entries.push({ kind: 'block', at: placeOf(block), block, topic });
+      const status = statusOf(block);
+      entries.push({ kind: 'block', at: placeOf(block), block, topic, status });
     }
   }
   for (const hours of weeks.fixedHours) {
@@ -121,6 +133,30 @@ export function dayLine(weeks: FocusWeeks, day: IsoDate): readonly DayEntry[] {
     }
   }
   return entries.sort((a, b) => a.at - b.at || tieBreak(a) - tieBreak(b));
+}
+
+function statusesOf(weeks: FocusWeeks): (block: FocusBlock) => BlockStatus {
+  return (block) => statusAfter(weeks.changes.filter((change) => change.blockId === block.id));
+}
+
+/** How many blocks of a topic are done, out of those planned. */
+export interface TopicCount {
+  readonly topic: Topic;
+  readonly done: number;
+  readonly planned: number;
+}
+
+/** The counts over these days, highest priority first. A topic without a block then has no count. */
+export function topicCounts(weeks: FocusWeeks, days: readonly IsoDate[]): readonly TopicCount[] {
+  const statusOf = statusesOf(weeks);
+  const blocks = weeks.blocks.filter((block) => days.includes(block.day));
+  return weeks.topics
+    .map((topic) => {
+      const own = blocks.filter((block) => block.topicId === topic.id);
+      const done = own.filter((block) => statusOf(block) === 'DONE').length;
+      return { topic, done, planned: own.length };
+    })
+    .filter((count) => count.planned > 0);
 }
 
 /**
@@ -181,16 +217,45 @@ export function tasksOf(
   tasks: readonly Task[],
   today: IsoDate,
 ): readonly Task[] {
+  return startedWork(tasks, today).filter((task) => belongs(task, topic, topics, today));
+}
+
+/**
+ * How many tasks of this block were completed during its time, by the clock of whoever ticked them off.
+ *
+ * A completion that was entered for another day does not count: that work was not done in this block. A
+ * block without a start time has no time of its own.
+ */
+export function tasksDoneIn(
+  block: FocusBlock,
+  topic: Topic,
+  topics: readonly Topic[],
+  tasks: readonly Task[],
+): number {
+  return tasks.filter((task) => {
+    const closed = closedAt(task);
+    if (task.status !== 'COMPLETED' || task.completedOn !== block.day || closed === null) {
+      return false;
+    }
+    const at = new Date(closed);
+    return (
+      dayOf(at) === block.day &&
+      progressOf(block, minuteAt(at)) !== null &&
+      belongs(task, topic, topics, block.day)
+    );
+  }).length;
+}
+
+function belongs(task: Task, topic: Topic, topics: readonly Topic[], today: IsoDate): boolean {
   switch (topic.shows) {
     case 'NONE':
-      return [];
+      return false;
     case 'CONTEXT':
-      return startedWork(tasks, today).filter((task) => task.context === topic.context);
-    case 'REST': {
-      const linked = new Set(topics.filter((other) => other.active).map((other) => other.context));
-      return startedWork(tasks, today).filter(
-        (task) => !linked.has(task.context) || isDue(task, today),
+      return task.context === topic.context;
+    case 'REST':
+      return (
+        isDue(task, today) ||
+        !topics.some((other) => other.active && other.context === task.context)
       );
-    }
   }
 }

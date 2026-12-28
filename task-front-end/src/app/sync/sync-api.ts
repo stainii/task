@@ -50,15 +50,20 @@ export class SyncApi {
     return firstValueFrom(this.http.get<Snapshot>('/api/tasks'));
   }
 
-  /** `POST /api/task-patches`: the only way this client writes. */
-  async send(patch: TaskPatch): Promise<SendResult> {
-    try {
-      await firstValueFrom(this.http.post('/api/task-patches', patch, { responseType: 'text' }));
-      return { outcome: 'accepted', status: 200 };
-    } catch (error) {
-      const status = error instanceof HttpErrorResponse ? error.status : 0;
-      return { outcome: outcomeOf(error), status };
-    }
+  /** `POST /api/task-patches`: the only way this client writes a task. */
+  send(patch: TaskPatch): Promise<SendResult> {
+    return post(this.http, '/api/task-patches', patch);
+  }
+}
+
+/** Sends one queued write, and says what the server did with it. It never rejects. */
+export async function post(http: HttpClient, url: string, body: object): Promise<SendResult> {
+  try {
+    await firstValueFrom(http.post(url, body, { responseType: 'text' }));
+    return { outcome: 'accepted', status: 200 };
+  } catch (error) {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    return { outcome: outcomeOf(error), status };
   }
 }
 

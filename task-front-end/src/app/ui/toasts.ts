@@ -103,6 +103,20 @@ export class Toasts {
     this.timer = setTimeout(() => this.dismiss(toast), Toasts.HORIZON_MS);
   }
 
+  /** Shows an *Undo* that leaves the corner once it is pressed. */
+  offerUndo(what: string, undo: () => Promise<unknown>, correction?: CompletionCorrection): void {
+    const toast: Toast = {
+      kind: 'undoable',
+      what,
+      undo: () => {
+        this.dismiss(toast);
+        void undo();
+      },
+      correction,
+    };
+    this.show(toast);
+  }
+
   /** Empties the corner whatever is in it. Eviction, and the horizon, and nothing else. */
   private clear(): void {
     if (this.timer !== null) {

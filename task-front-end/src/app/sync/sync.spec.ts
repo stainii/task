@@ -3,7 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../clock';
-import { someWeeks } from '../domain/focus.mother';
+import { FocusChange } from '../domain/focus-changes';
+import { aQueuedChange, someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { LocalStore } from '../store/local-store';
 import { AuthService } from './auth';
@@ -52,12 +53,16 @@ describe('the sync service', () => {
   let answer: SendResult;
   let templateFetches: number;
   let focusFetches: number;
+  let sentFocus: string[];
+  let focusAnswer: SendResult;
 
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
     sent = [];
     templateFetches = 0;
     focusFetches = 0;
+    sentFocus = [];
+    focusAnswer = { outcome: 'accepted', status: 200 };
     answer = { outcome: 'accepted', status: 200 };
 
     TestBed.configureTestingModule({
@@ -91,6 +96,10 @@ describe('the sync service', () => {
             weeks: () => {
               focusFetches++;
               return Promise.resolve(someWeeks());
+            },
+            send: (change: FocusChange) => {
+              sentFocus.push(change.id);
+              return Promise.resolve(focusAnswer);
             },
           },
         },
@@ -216,6 +225,53 @@ describe('the sync service', () => {
     await sync.stop();
     document.dispatchEvent(new Event('visibilitychange'));
     expect(focusFetches).toBe(3);
+  });
+
+  it('sends a focus change that was made offline when the radio comes back', async () => {
+    const queued = aQueuedChange();
+    radio(false);
+    status.online.set(false);
+
+    await sync.recordFocusChange(queued);
+    await until('The count', () => sync.queued() === 1);
+    expect((await store.focusWeeks())?.changes).toEqual([queued.change]);
+    expect(sentFocus).toEqual([]);
+
+    radio(true);
+    window.dispatchEvent(new Event('online'));
+
+    await until('The focus queue', () => sentFocus.length === 1 && sync.queued() === 0);
+  });
+
+  it('sends a focus change while the queue of tasks is stuck, and the other way round', async () => {
+    answer = { outcome: 'unreachable', status: 503 };
+    await sync.record(CREATED);
+    await sync.recordFocusChange(aQueuedChange());
+    await until('The focus queue', () => sentFocus.length === 1);
+    expect(await store.pending()).toHaveLength(1);
+
+    answer = { outcome: 'accepted', status: 200 };
+    focusAnswer = { outcome: 'unreachable', status: 503 };
+    await sync.recordFocusChange(aQueuedChange());
+    await until('The queue of tasks', () => sent.length > 1);
+    await until('The count', () => sync.queued() === 1);
+    expect(await store.pendingFocusChanges()).toHaveLength(1);
+  });
+
+  it('sends a refused focus change again, or forgets it', async () => {
+    const [first, second] = [aQueuedChange(), aQueuedChange()];
+    focusAnswer = { outcome: 'orphan', status: 404 };
+    await sync.recordFocusChange(first);
+    await sync.recordFocusChange(second);
+    await until('The refusals', () => sync.refusedFocusChanges().length === 2);
+
+    await sync.forget(first.change.id);
+    focusAnswer = { outcome: 'accepted', status: 200 };
+    await sync.sendAgain(second.change.id);
+
+    await until('The focus queue', () => sentFocus.length === 3);
+    expect(sentFocus[2]).toBe(second.change.id);
+    expect(sync.refusedFocusChanges()).toEqual([]);
   });
 
   it('reports online-but-not-syncing once a reachable-looking server refuses to answer', async () => {

@@ -5,8 +5,7 @@ import { RejectedChange } from '../../ui/rejections';
 import { RejectedChanges } from './rejected-changes';
 
 const COMPLETION: RejectedChange = {
-  patchId: 'p1',
-  taskId: 'a',
+  id: 'p1',
   name: 'Boeken tandarts voor Elise',
   act: 'marked complete',
   when: 'Tuesday',
@@ -14,8 +13,7 @@ const COMPLETION: RejectedChange = {
 };
 
 const CREATION: RejectedChange = {
-  patchId: 'p2',
-  taskId: 'b',
+  id: 'p2',
   name: 'Offerte dakwerken opvolgen',
   act: 'created',
   when: 'Tuesday',

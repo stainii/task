@@ -55,7 +55,8 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
 
     @BeforeEach
     void startWithoutABaseWeek() {
-        for (var table : List.of("focus_block", "focus_block_definition", "focus_topic", "focus_fixed_hours")) {
+        for (var table : List.of(
+                "focus_change", "focus_block", "focus_block_definition", "focus_topic", "focus_fixed_hours")) {
             jdbcClient.sql("DELETE FROM " + table).update();
         }
     }

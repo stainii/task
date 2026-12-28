@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
 import { FocusWeeks } from '../domain/focus';
+import { FocusChange, QueuedFocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
@@ -55,9 +56,9 @@ export class LocalStore {
 
   /**
    * 2 adds #56's `meta` and `failures` stores to #55's three; 3 adds #61's `templates`;
-   * 4 adds #105's `focus`.
+   * 4 adds #105's `focus`; 5 adds #106's `focusOutbox` and `focusRefusals`.
    */
-  static readonly VERSION = 4;
+  static readonly VERSION = 5;
 
   /**
    * Whether the browser granted persistent storage: true, false, or null where it was never asked
@@ -133,6 +134,17 @@ export class LocalStore {
       // The focus weeks, as the server last sent them: one record, because they are one answer.
       if (!db.objectStoreNames.contains('focus')) {
         db.createObjectStore('focus');
+      }
+
+      // The focus changes that wait to be sent, in order, and the ones the server refused.
+      if (!db.objectStoreNames.contains('focusOutbox')) {
+        db.createObjectStore('focusOutbox', {
+          keyPath: 'position',
+          autoIncrement: true,
+        }).createIndex('changeId', 'change.id', { unique: true });
+      }
+      if (!db.objectStoreNames.contains('focusRefusals')) {
+        db.createObjectStore('focusRefusals', { keyPath: 'change.id' });
       }
     });
 
@@ -333,16 +345,19 @@ export class LocalStore {
   }
 
   /**
-   * The focus weeks this device holds, or null before the first fetch.
+   * The focus weeks this device holds, or null before the first fetch. The changes that still wait to
+   * be sent are among its changes.
    *
    * A topic's context gets the spelling its tasks have. It does not count as a use of that context: a
    * topic holds no tasks, so it must not add a context to the overview or the omnibox.
    */
   async focusWeeks(): Promise<FocusWeeks | null> {
     const db = await this.database();
-    const weeks = await request<FocusWeeks | undefined>(
-      db.transaction('focus').objectStore('focus').get(FOCUS_WEEKS),
-    );
+    const tx = db.transaction(['focus', 'focusOutbox']);
+    const [weeks, queued] = await Promise.all([
+      request<FocusWeeks | undefined>(tx.objectStore('focus').get(FOCUS_WEEKS)),
+      request<QueuedFocusChange[]>(tx.objectStore('focusOutbox').getAll()),
+    ]);
     if (weeks === undefined) {
       return null;
     }
@@ -353,6 +368,7 @@ export class LocalStore {
         ...topic,
         context: topic.context === null ? null : spelledAs(contexts, topic.context),
       })),
+      changes: [...changesOf(weeks), ...queued.map(({ change }) => change)],
     };
   }
 
@@ -361,6 +377,87 @@ export class LocalStore {
     const db = await this.database();
     const tx = db.transaction('focus', 'readwrite');
     await request(tx.objectStore('focus').put(weeks, FOCUS_WEEKS));
+    await committed(tx);
+  }
+
+  /** Queues a focus change. {@link focusWeeks} shows it from then on. */
+  async recordFocusChange(queued: QueuedFocusChange): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction('focusOutbox', 'readwrite');
+    await request(tx.objectStore('focusOutbox').add(queued));
+    await committed(tx);
+  }
+
+  /** The focus changes waiting to be sent, in the order they were made. */
+  async pendingFocusChanges(): Promise<QueuedFocusChange[]> {
+    const db = await this.database();
+    const entries = await request<QueuedFocusChange[]>(
+      db.transaction('focusOutbox').objectStore('focusOutbox').getAll(),
+    );
+    return entries.map(queuedOf);
+  }
+
+  async pendingFocusCount(): Promise<number> {
+    const db = await this.database();
+    return request<number>(db.transaction('focusOutbox').objectStore('focusOutbox').count());
+  }
+
+  /** Moves a change from the queue to the held weeks, so it stays on screen until the next fetch. */
+  async focusChangeAccepted({ change }: QueuedFocusChange): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction(['focusOutbox', 'focus'], 'readwrite');
+    await this.leaveFocusOutbox(tx, change.id);
+    const focus = tx.objectStore('focus');
+    const weeks = await request<FocusWeeks | undefined>(focus.get(FOCUS_WEEKS));
+    if (weeks !== undefined) {
+      await request(focus.put({ ...weeks, changes: [...changesOf(weeks), change] }, FOCUS_WEEKS));
+    }
+    await committed(tx);
+  }
+
+  /** Moves a change from the queue to the refused ones. It no longer counts for its block. */
+  async focusChangeRefused(queued: QueuedFocusChange, status: number): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction(['focusOutbox', 'focusRefusals'], 'readwrite');
+    await this.leaveFocusOutbox(tx, queued.change.id);
+    await request(tx.objectStore('focusRefusals').put({ ...queued, status }));
+    await committed(tx);
+  }
+
+  private async leaveFocusOutbox(tx: IDBTransaction, changeId: string): Promise<void> {
+    const outbox = tx.objectStore('focusOutbox');
+    const key = await request<IDBValidKey | undefined>(outbox.index('changeId').getKey(changeId));
+    if (key !== undefined) {
+      await request(outbox.delete(key));
+    }
+  }
+
+  /** The focus changes the server refused, oldest first. */
+  async refusedFocusChanges(): Promise<RefusedFocusChange[]> {
+    const db = await this.database();
+    const refused = await request<RefusedFocusChange[]>(
+      db.transaction('focusRefusals').objectStore('focusRefusals').getAll(),
+    );
+    return refused.sort((a, b) => Date.parse(a.change.dateTime) - Date.parse(b.change.dateTime));
+  }
+
+  /** Queues a refused change again, behind what waits already. An unknown id is a no-op. */
+  async sendFocusChangeAgain(changeId: string): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction(['focusOutbox', 'focusRefusals'], 'readwrite');
+    const refusals = tx.objectStore('focusRefusals');
+    const refused = await request<RefusedFocusChange | undefined>(refusals.get(changeId));
+    if (refused !== undefined) {
+      await request(refusals.delete(changeId));
+      await request(tx.objectStore('focusOutbox').add(queuedOf(refused)));
+    }
+    await committed(tx);
+  }
+
+  async forgetRefusedFocusChange(changeId: string): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction('focusRefusals', 'readwrite');
+    await request(tx.objectStore('focusRefusals').delete(changeId));
     await committed(tx);
   }
 
@@ -623,7 +720,17 @@ export class LocalStore {
    */
   async hardReset(): Promise<void> {
     const db = await this.database();
-    const stores = ['tasks', 'patches', 'outbox', 'meta', 'failures', 'templates', 'focus'];
+    const stores = [
+      'tasks',
+      'patches',
+      'outbox',
+      'meta',
+      'failures',
+      'templates',
+      'focus',
+      'focusOutbox',
+      'focusRefusals',
+    ];
     const tx = db.transaction(stores, 'readwrite');
     for (const name of stores) {
       await request(tx.objectStore(name).clear());
@@ -643,6 +750,16 @@ export class LocalStore {
 
 /** The key of the one record in the `focus` store. */
 const FOCUS_WEEKS = 'weeks';
+
+/** The change alone, without the position or the status it is stored with. */
+function queuedOf({ change, topic, day }: QueuedFocusChange): QueuedFocusChange {
+  return { change, topic, day };
+}
+
+/** Weeks that were stored before #106 have no changes. */
+function changesOf(weeks: FocusWeeks): readonly FocusChange[] {
+  return (weeks as Partial<FocusWeeks>).changes ?? [];
+}
 
 interface Held {
   readonly tasks: Task[];

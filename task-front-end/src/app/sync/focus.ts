@@ -17,12 +17,27 @@ export class FocusService {
   private readonly store = inject(LocalStore);
   private readonly status = inject(SyncStatus);
 
+  /** Counts what makes an answer that is still under way too old to use. */
+  private newest = 0;
+
+  /**
+   * Does nothing without a radio: a request that cannot succeed is no news about the server. The radio
+   * coming back asks again.
+   */
   async refresh(): Promise<void> {
+    if (!this.status.online()) {
+      return;
+    }
+    const asked = ++this.newest;
+
     let weeks: FocusWeeks;
     try {
       weeks = await this.api.weeks();
     } catch {
       this.status.unreachable();
+      return;
+    }
+    if (asked !== this.newest) {
       return;
     }
 
@@ -34,5 +49,13 @@ export class FocusService {
       return;
     }
     this.status.changed();
+  }
+
+  /**
+   * The server took a change. An answer it wrote before that does not have the change, and would take
+   * the tick off the screen again.
+   */
+  ignoreEarlierAnswers(): void {
+    this.newest++;
   }
 }

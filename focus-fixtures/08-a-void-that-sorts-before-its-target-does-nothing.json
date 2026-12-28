@@ -1,0 +1,22 @@
+{
+  "rule": "A void only removes a change that came before it.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T17:59:00Z",
+      "status": null,
+      "voids": "aaaaaaaa-0000-0000-0000-000000000001"
+    }
+  ],
+  "expected": {
+    "status": "DONE"
+  }
+}

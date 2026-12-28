@@ -1,4 +1,5 @@
 import { today } from '../domain/dates';
+import { RefusedFocusChange } from '../domain/focus-changes';
 import { SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
 import { dateLabel } from './wording';
@@ -27,8 +28,7 @@ import { dateLabel } from './wording';
  */
 export interface RejectedChange {
   /** Identifies the row for both verbs; it is also what the outbox knows the failure by. */
-  readonly patchId: string;
-  readonly taskId: string;
+  readonly id: string;
   readonly name: string;
   /** What you did, as a person would say it: `marked complete`, `postponed`, `created`. */
   readonly act: string;
@@ -66,14 +66,30 @@ export function rejectedChanges(
 
     return [
       {
-        patchId: patch.id,
-        taskId: task.id,
+        id: patch.id,
         name: task.name,
-        when: whenOf(patch, now),
+        when: whenOf(patch.dateTime, now),
         ...saidOf(patch, task.history[0]?.id === patch.id),
       },
     ];
   });
+}
+
+/** The rows for focus blocks (ADR-0023), oldest first. All of them are shown, a `404` too. */
+export function refusedFocusChanges(
+  refused: readonly RefusedFocusChange[],
+  now: Date,
+): RejectedChange[] {
+  return refused.map(({ change, topic, day, status }) => ({
+    id: change.id,
+    name: `${topic}, ${dateLabel(day, today(now))}`,
+    act: change.voids === null ? 'marked done' : 'undone',
+    when: whenOf(change.dateTime, now),
+    why:
+      status === 404
+        ? 'The server no longer has this block. It was probably removed on another device.'
+        : 'The server refused it, so the block is as it was before.',
+  }));
 }
 
 /**
@@ -133,8 +149,8 @@ const WEEKDAYS = [
  * come round again and *Thursday* means either of two days; the calendar date takes over there for
  * the same reason `dateLabel` adds a year as soon as one is not the current one.
  */
-function whenOf(patch: TaskPatch, now: Date): string {
-  const when = new Date(patch.dateTime);
+function whenOf(dateTime: string, now: Date): string {
+  const when = new Date(dateTime);
   const days = daysBetween(when, now);
   if (days <= 0) {
     return 'Today';

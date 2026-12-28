@@ -179,7 +179,7 @@ Angular PWA. The old `portal` stack it replaces is reference material only.
 | `notification` | Web Push subscriptions and the 07:30 push | Talks to the outside world; nothing else may. |
 | `migration` | the portal importer | Exists to be deleted after cutover. |
 | `contextmove` | the one-off command that moves tasks and templates to another context | Writes through `task` and `template`, and belongs to neither. |
-| `focus` | topics, the base week, the focus blocks planned from it | Two aggregates of its own ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)). It depends on no other module. |
+| `focus` | topics, the base week, the focus blocks planned from it, and what you did to them | Two aggregates of its own ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)). It depends on no other module. |
 | `config` | `Clock`, security, `/api/config` | The one genuinely app-wide thing. |
 | `goal` | nothing yet | A deliberate empty bookmark ([#4](https://github.com/stainii/task/issues/4)). |
 
@@ -208,6 +208,11 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
   queueing (`sync/template-api.ts`). Ids are minted client-side. The client's clock
   orders patches; the server's `sequence` drives resync; an outbox holds what has not landed yet.
   Nearly every subtle bug on this project has been in here.
+- **Focus changes** ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)) —
+  `POST /api/focus-changes` is the only way a client changes **a focus block**. The changes wait in a
+  second queue, beside the outbox, so neither holds up the other. There is no stream: the client fetches
+  the whole of this week and next week again, every minute while Focus is on screen. A block's status is
+  computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),
   [ADR-0017](adr/0017-a-calendar-template-fires-for-its-latest-unclosed-date.md)) — one hourly

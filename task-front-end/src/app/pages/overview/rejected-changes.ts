@@ -30,9 +30,9 @@ import { RejectedChange } from '../../ui/rejections';
 export class RejectedChanges {
   readonly changes = input.required<readonly RejectedChange[]>();
 
-  /** *Fix and retry*: put this patch back in the queue and try again. */
+  /** *Fix and retry*: put this change back in the queue and try again. */
   readonly retry = output<string>();
 
-  /** *Discard*: forget the notice. The patch stays in the task's history either way. */
+  /** *Discard*: forget the notice. */
   readonly discard = output<string>();
 }

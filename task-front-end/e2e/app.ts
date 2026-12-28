@@ -65,7 +65,7 @@ export async function openWitness(browser: Browser): Promise<Page> {
  * why 60s went red, why 120s went red after it, and why the fix was in the client rather than here.
  *
  * Both loops now re-read the radio on every retry, so a missed event costs one backoff tick and no
- * more. `SyncService.MAX_BACKOFF_MS` is 60 seconds and is the ceiling on that tick, which is what
+ * more. `Pump.MAX_BACKOFF_MS` is 60 seconds and is the ceiling on that tick, which is what
  * makes a budget derivable at all — where twice the cap used to be a guess dressed as arithmetic.
  *
  * The cap **plus a crossing**, though, not the cap alone: the radio is re-read *after* the sleep, so

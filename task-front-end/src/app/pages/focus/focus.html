@@ -13,6 +13,18 @@
   }
 </div>
 
+<app-rejected-changes [changes]="refused()" (retry)="retry($event)" (discard)="discard($event)" />
+
+@if (counts().length > 0) {
+  <ul class="counts" aria-label="Blocks done this week">
+    @for (count of counts(); track count.topic.id) {
+      <li [style.--topic]="colour(count.topic)">
+        {{ count.topic.name }} {{ count.done }} of {{ count.planned }}
+      </li>
+    }
+  </ul>
+}
+
 <h2>{{ title() }}</h2>
 
 @if (nothing(); as words) {
@@ -32,18 +44,40 @@
       </li>
     } @else {
       @let running = this.running(entry);
-      <li class="block" [class.running]="running" [style.--topic]="colour(entry.topic)">
+      <li
+        class="block"
+        [class.running]="running"
+        [class.done]="entry.status === 'DONE'"
+        [style.--topic]="colour(entry.topic)"
+      >
         <div class="what">
           @if (entry.block.start) {
             <span class="time">{{ entry.block.start }}</span>
           }
-          <h3>{{ entry.topic.name }}</h3>
-          <p class="when">
-            @if (entry.block.label) {
-              {{ entry.block.label }} ·
-            }
-            {{ duration(entry.block.minutes) }}
-          </p>
+          <div class="name">
+            <h3>{{ entry.topic.name }}</h3>
+            <p class="when">
+              @if (entry.block.label) {
+                {{ entry.block.label }} ·
+              }
+              {{ duration(entry.block.minutes) }}
+              @if (tasksDone(entry); as tasksDone) {
+                · {{ tasksDone }}
+              }
+            </p>
+          </div>
+          @if (entry.status === 'DONE') {
+            <span class="ticked"><app-glyph name="complete" />Done</span>
+          } @else {
+            <button
+              type="button"
+              class="finish"
+              [attr.aria-label]="'Done: ' + entry.topic.name"
+              (click)="finish(entry)"
+            >
+              Done
+            </button>
+          }
         </div>
 
         @if (running) {
@@ -67,6 +101,12 @@
                   @if (task.dueDate) {
                     <span class="due" [class]="'tone-' + tone(task)">{{ due(task) }}</span>
                   }
+                  <app-glyph-button
+                    verb="complete"
+                    tone="good"
+                    [label]="'Complete: ' + task.name"
+                    (click)="complete(task)"
+                  />
                 </li>
               }
             </ul>

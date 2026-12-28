@@ -163,6 +163,9 @@ change refers to a task. A refused task patch therefore never holds up a tick on
 has an honest cause: you ticked a block offline while its definition was removed on another device.
 Refused changes appear in the band the overview already has. The queued count covers both queues.
 
+*Added by [#106](https://github.com/stainii/task/issues/106):* Focus shows that band as well, for focus
+changes only. A refused tick opens its block again, and this is the screen where you see that.
+
 ### The base week is written online only
 
 Editing the base week is plain CRUD, unavailable without a connection. ADR-0004's reason for

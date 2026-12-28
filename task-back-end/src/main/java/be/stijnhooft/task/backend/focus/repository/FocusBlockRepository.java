@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /// Plain SQL and not a `CrudRepository`, because a planned block is only ever added or read, and
 /// `ON CONFLICT` has no counterpart there.
@@ -25,6 +26,13 @@ public class FocusBlockRepository {
                 .list().stream()
                 .map(Objects::requireNonNull)
                 .toList();
+    }
+
+    public boolean existsById(UUID id) {
+        return jdbcClient.sql("SELECT count(*) FROM focus_block WHERE id = :id")
+                .param("id", id)
+                .query(Long.class)
+                .single() > 0;
     }
 
     /// Adds the block, unless it was planned before.

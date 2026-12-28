@@ -1,0 +1,7 @@
+{
+  "rule": "A block nobody changed is as it was planned: open.",
+  "changes": [],
+  "expected": {
+    "status": "OPEN"
+  }
+}

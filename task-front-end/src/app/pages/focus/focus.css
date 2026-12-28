@@ -47,6 +47,36 @@
   }
 }
 
+app-rejected-changes {
+  margin-top: 18px;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts li {
+  overflow-wrap: anywhere;
+}
+
+.counts li::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--topic);
+  border-radius: 50%;
+}
+
 h2 {
   margin: 18px 0 10px;
   font-size: 20px;
@@ -110,20 +140,63 @@ h2 {
   border-radius: 10px;
 }
 
-.what {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
+.block.done {
+  background: none;
 }
 
-.what h3 {
+.what {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* On one line with the name, which is a little smaller than the button beside it. */
+.what > .time,
+.name {
+  padding-top: 5px;
+}
+
+.name {
   flex: 1;
   min-width: 0;
+}
+
+.name h3 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.finish,
+.ticked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.finish {
+  padding: 0 16px;
+  color: var(--app-accent);
+  background: var(--app-surface);
+  border: 1px solid var(--app-accent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ticked {
+  color: var(--app-complete);
+}
+
+@media (hover: hover) {
+  .finish:hover {
+    background: var(--app-chip);
+  }
 }
 
 .when,
@@ -158,15 +231,14 @@ h2 {
 
 .tasks li {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0 10px;
-  padding: 7px 0;
+  padding: 3px 0;
   border-top: 1px solid var(--app-line);
 }
 
 .task {
-  flex: 1 1 60%;
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }

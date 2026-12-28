@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { covers, dayLine, progressOf, tasksOf, weekOf } from './focus';
-import { aBlock, aBlockWithoutTime, aTopic, someFixedHours, someWeeks } from './focus.mother';
+import { covers, dayLine, progressOf, tasksDoneIn, tasksOf, topicCounts, weekOf } from './focus';
+import {
+  aBlock,
+  aBlockWithoutTime,
+  aChange,
+  aTopic,
+  someFixedHours,
+  someWeeks,
+} from './focus.mother';
+import { completePatch } from './patches';
+import { foldOf } from './fold';
+import { Task } from './task';
 import { aTask } from './task.mother';
 
 const WEDNESDAY = '2026-05-13';
@@ -164,5 +174,77 @@ describe('the tasks of a block', () => {
       'Bins',
       'Scales',
     ]);
+  });
+});
+
+describe('the counts per topic', () => {
+  const guitar = aTopic({ name: 'Guitar' });
+  const running = aTopic({ name: 'Running' });
+  const unplanned = aTopic({ name: 'Unplanned' });
+
+  it('are over the blocks of the week, and leave out a topic without any', () => {
+    const monday = aBlock(guitar, { day: '2026-05-11' });
+    const sunday = aBlock(guitar, { day: '2026-05-17' });
+    const nextWeek = aBlock(guitar, { day: '2026-05-18' });
+    const weeks = someWeeks({
+      topics: [guitar, unplanned, running],
+      blocks: [aBlock(running), monday, sunday, nextWeek],
+      changes: [aChange({ blockId: monday.id }), aChange({ blockId: nextWeek.id })],
+    });
+
+    const counts = topicCounts(weeks, weekOf(WEDNESDAY));
+
+    expect(counts.map(({ topic, done, planned }) => [topic.name, done, planned])).toEqual([
+      ['Guitar', 1, 2],
+      ['Running', 0, 1],
+    ]);
+  });
+});
+
+describe('the tasks completed during a block', () => {
+  const piano = aTopic({ shows: 'CONTEXT', context: 'Piano' });
+  const rest = aTopic({ shows: 'REST' });
+  const topics = [piano, rest];
+  const block = aBlock(piano, { start: '18:00', minutes: 60 });
+
+  function completed(at: string, context = 'Piano', on = WEDNESDAY, dueDate: string | null = null) {
+    const task = aTask({ context, dueDate });
+    return foldOf(task.id, [...task.history, completePatch(task, new Date(at), on)]);
+  }
+
+  function count(task: Task, topic = piano, over = block): number {
+    return tasksDoneIn(over, topic, topics, [task]);
+  }
+
+  it.each([
+    ['17:59', 0],
+    ['18:00', 1],
+    ['18:59', 1],
+    ['19:00', 0],
+  ])('counts from its start until its end: %s', (time, expected) => {
+    expect(count(completed(`${WEDNESDAY}T${time}:00`))).toBe(expected);
+  });
+
+  it('counts only that day', () => {
+    expect(count(completed('2026-05-12T18:30:00', 'Piano', '2026-05-12'))).toBe(0);
+    expect(count(completed(`${WEDNESDAY}T18:30:00`, 'Piano', '2026-05-12'))).toBe(0);
+  });
+
+  it('counts only tasks of its topic', () => {
+    const at = `${WEDNESDAY}T18:30:00`;
+
+    expect(count(completed(at, 'House'))).toBe(0);
+    expect(count(completed(at, 'House'), rest)).toBe(1);
+    expect(count(completed(at, 'Piano'), rest)).toBe(0);
+    expect(count(completed(at, 'Piano', WEDNESDAY, WEDNESDAY), rest)).toBe(1);
+    expect(count(completed(at), aTopic())).toBe(0);
+  });
+
+  it('counts no open or cancelled task, and nothing in a block without a time', () => {
+    const task = completed(`${WEDNESDAY}T18:30:00`);
+
+    expect(count(aTask({ context: 'Piano' }))).toBe(0);
+    expect(count({ ...task, status: 'CANCELLED' })).toBe(0);
+    expect(count(task, piano, aBlockWithoutTime(piano, 'Wednesday evening'))).toBe(0);
   });
 });

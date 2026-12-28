@@ -17,18 +17,29 @@ import {
   dayLine,
   FocusWeeks,
   Minute,
+  minuteAt,
   Progress,
   progressOf,
+  tasksDoneIn,
   tasksOf,
   Topic,
+  topicCounts,
   WEEKDAYS,
   weekOf,
 } from '../../domain/focus';
+import { doneChange, FocusChange, undoChange } from '../../domain/focus-changes';
+import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
 import { FocusService } from '../../sync/focus';
 import { SyncService } from '../../sync/sync';
-import { dateLabel, dueLabel, dueTone, durationLabel } from '../../ui/wording';
+import { CompletionToast } from '../../ui/completion-toast';
+import { Glyph } from '../../ui/glyph';
+import { GlyphButton } from '../../ui/glyph-button';
+import { refusedFocusChanges } from '../../ui/rejections';
+import { Toasts } from '../../ui/toasts';
+import { dateLabel, dueLabel, dueTone, durationLabel, tasksDoneLabel } from '../../ui/wording';
+import { RejectedChanges } from '../overview/rejected-changes';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
@@ -36,7 +47,12 @@ const TOP_TASKS = 3;
 /** Short enough that a block opens within seconds of its start. */
 const TICK_MS = 5_000;
 
+/** How soon this screen follows a change made on another device (ADR-0023). */
+const FETCH_MS = 60_000;
+
 const TOPIC_COLOURS = 6;
+
+type BlockEntry = Extract<DayEntry, { kind: 'block' }>;
 
 /** What a running block shows. */
 interface Running extends Progress {
@@ -53,6 +69,7 @@ interface Running extends Progress {
 @Component({
   selector: 'app-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Glyph, GlyphButton, RejectedChanges],
   templateUrl: './focus.html',
   styleUrl: './focus.css',
 })
@@ -60,6 +77,8 @@ export class Focus {
   private readonly store = inject(LocalStore);
   private readonly sync = inject(SyncService);
   private readonly focus = inject(FocusService);
+  private readonly toasts = inject(Toasts);
+  private readonly completionToast = inject(CompletionToast);
   private readonly now = inject(NOW);
   private readonly pending = inject(PendingTasks);
 
@@ -68,7 +87,7 @@ export class Focus {
   private readonly tasks = signal<readonly Task[]>([]);
 
   private readonly today = signal<IsoDate>(today(this.now()));
-  private readonly minute = signal<Minute>(minuteNow(this.now()));
+  private readonly minute = signal<Minute>(minuteAt(this.now()));
 
   /** Null follows today, so a screen left open moves on at midnight. */
   private readonly picked = signal<IsoDate | null>(null);
@@ -98,6 +117,20 @@ export class Focus {
     const weeks = this.weeks();
     return weeks ? dayLine(weeks, this.day()) : [];
   });
+
+  /** The blocks done this week, per topic. */
+  protected readonly counts = computed(() => {
+    const weeks = this.weeks();
+    return weeks ? topicCounts(weeks, this.days()) : [];
+  });
+
+  /** Shown here as well as on the overview: this is where the block turns out to be open again. */
+  protected readonly refused = computed(() =>
+    refusedFocusChanges(this.sync.refusedFocusChanges(), this.now()),
+  );
+
+  /** The blocks and tasks a tap is being stored for, so a second tap does not do it twice. */
+  private readonly busy = new Set<string>();
 
   /** The entry the now line stands before. Null on another day than today. */
   protected readonly nowIndex = computed(() => {
@@ -140,10 +173,16 @@ export class Focus {
 
     const tick = () => this.tick();
     const timer = setInterval(tick, TICK_MS);
+    const fetching = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void this.focus.refresh();
+      }
+    }, FETCH_MS);
     // A hidden page's timers are held back, so a phone that wakes up would show an old minute.
     document.addEventListener('visibilitychange', tick);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
+      clearInterval(fetching);
       document.removeEventListener('visibilitychange', tick);
     });
   }
@@ -152,9 +191,9 @@ export class Focus {
     this.picked.set(day === this.today() ? null : day);
   }
 
-  /** What the open card shows, or null when this entry is not running now. */
-  protected running(entry: DayEntry): Running | null {
-    if (entry.kind === 'fixed' || this.day() !== this.today()) {
+  /** What the open card shows, or null when this entry is not running now. A block that is done is over. */
+  protected running(entry: BlockEntry): Running | null {
+    if (entry.status === 'DONE' || this.day() !== this.today()) {
       return null;
     }
     const progress = progressOf(entry.block, this.minute());
@@ -167,6 +206,57 @@ export class Focus {
       tasks: tasks.slice(0, TOP_TASKS),
       more: Math.max(0, tasks.length - TOP_TASKS),
     };
+  }
+
+  /** `3 tasks done`, or null. Only today: this device does not keep closed tasks for longer. */
+  protected tasksDone({ block, topic }: BlockEntry): string | null {
+    if (block.day !== this.today()) {
+      return null;
+    }
+    const count = tasksDoneIn(block, topic, this.topics(), this.tasks());
+    return count === 0 ? null : tasksDoneLabel(count);
+  }
+
+  /** Ticks off a block, and none of its tasks. */
+  protected finish({ block, topic }: BlockEntry): Promise<void> {
+    return this.once(block.id, async () => {
+      const record = (change: FocusChange) =>
+        this.sync.recordFocusChange({ change, topic: topic.name, day: block.day });
+      const done = doneChange(block.id, this.now());
+      await record(done);
+      this.toasts.offerUndo(`Done — ${topic.name}`, () => record(undoChange(done, this.now())));
+    });
+  }
+
+  /** Completes a task today, and leaves its block open. */
+  protected complete(task: Task): Promise<void> {
+    return this.once(task.id, async () => {
+      const now = this.now();
+      const completion = completePatch(task, now);
+      await this.sync.record(completion);
+      this.completionToast.offer(task, completion, today(now));
+    });
+  }
+
+  protected retry(id: string): Promise<void> {
+    return this.sync.sendAgain(id);
+  }
+
+  protected discard(id: string): Promise<void> {
+    return this.sync.forget(id);
+  }
+
+  private async once(id: string, act: () => Promise<void>): Promise<void> {
+    if (this.busy.has(id)) {
+      return;
+    }
+    this.busy.add(id);
+    try {
+      await act();
+      await this.reload();
+    } finally {
+      this.busy.delete(id);
+    }
   }
 
   protected colour(topic: Topic): string {
@@ -192,7 +282,7 @@ export class Focus {
 
   private tick(): void {
     this.today.set(today(this.now()));
-    this.minute.set(minuteNow(this.now()));
+    this.minute.set(minuteAt(this.now()));
   }
 
   private async reload(): Promise<void> {
@@ -206,10 +296,6 @@ export class Focus {
       console.error('The Focus screen could not read the local store.', error);
     }
   }
-}
-
-function minuteNow(now: Date): Minute {
-  return now.getHours() * 60 + now.getMinutes();
 }
 
 function weekdayName(index: number): string {

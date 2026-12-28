@@ -7,6 +7,8 @@ import { NOW } from '../../clock';
 import { spellingsOf } from '../../domain/context-spelling';
 import { addDays } from '../../domain/dates';
 import { foldOf } from '../../domain/fold';
+import { RefusedFocusChange } from '../../domain/focus-changes';
+import { aQueuedChange } from '../../domain/focus.mother';
 import { SyncFailure } from '../../domain/sync';
 import { Task, TaskPatch } from '../../domain/task';
 import { aTask } from '../../domain/task.mother';
@@ -34,6 +36,7 @@ let recorded: TaskPatch[] = [];
 const revision = signal(0);
 /** What the outbox dropped — the band's input, and empty in every test that is not about it. */
 const failures = signal<readonly SyncFailure[]>([]);
+const refusedFocusChanges = signal<readonly RefusedFocusChange[]>([]);
 let sentAgain: string[] = [];
 let forgotten: string[] = [];
 
@@ -72,6 +75,7 @@ beforeEach(() => {
   recorded = [];
   revision.set(0);
   failures.set([]);
+  refusedFocusChanges.set([]);
   sentAgain = [];
   forgotten = [];
   TestBed.configureTestingModule({
@@ -94,6 +98,7 @@ beforeEach(() => {
         useValue: {
           revision,
           failures,
+          refusedFocusChanges,
           sendAgain: (patchId: string) => {
             sentAgain.push(patchId);
             return Promise.resolve();
@@ -110,6 +115,7 @@ beforeEach(() => {
             held = held.map((task) =>
               task.id === patch.taskId ? foldOf(task.id, [...task.history, patch]) : task,
             );
+            revision.update((value) => value + 1);
             return Promise.resolve(null);
           }),
         },
@@ -545,6 +551,18 @@ describe('the changes the server refused', () => {
     await flush();
 
     expect(sentAgain).toEqual(['p1']);
+  });
+
+  it('shows a refused focus change in the same band, with the same verbs', async () => {
+    const refused = { ...aQueuedChange({ topic: 'Piano', day: '2026-08-13' }), status: 404 };
+    refusedFocusChanges.set([refused]);
+    await render([]);
+
+    expect(texts('.act')).toEqual(['Piano, 13 Aug — marked done']);
+    element().querySelector<HTMLElement>('.retry')?.click();
+    await flush();
+
+    expect(sentAgain).toEqual([refused.change.id]);
   });
 
   it('forgets it on `Discard`', async () => {
