@@ -20,11 +20,14 @@ System_Boundary("TaskBackEndApplication_boundary", "TaskBackEndApplication", $ta
     Component(TaskBackEndApplication.TaskBackEndApplication.Task, "Task", $techn="Module", $descr="", $tags="", $link="")
     Component(TaskBackEndApplication.TaskBackEndApplication.Notification, "Notification", $techn="Module", $descr="", $tags="", $link="")
     Component(TaskBackEndApplication.TaskBackEndApplication.Template, "Template", $techn="Module", $descr="", $tags="", $link="")
+    Component(TaskBackEndApplication.TaskBackEndApplication.Contextmove, "Contextmove", $techn="Module", $descr="", $tags="", $link="")
     Component(TaskBackEndApplication.TaskBackEndApplication.Migration, "Migration", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
 
+Rel(TaskBackEndApplication.TaskBackEndApplication.Contextmove, TaskBackEndApplication.TaskBackEndApplication.Task, "uses", $techn="", $tags="", $link="")
+Rel(TaskBackEndApplication.TaskBackEndApplication.Contextmove, TaskBackEndApplication.TaskBackEndApplication.Template, "uses", $techn="", $tags="", $link="")
 Rel(TaskBackEndApplication.TaskBackEndApplication.Migration, TaskBackEndApplication.TaskBackEndApplication.Task, "uses", $techn="", $tags="", $link="")
 Rel(TaskBackEndApplication.TaskBackEndApplication.Migration, TaskBackEndApplication.TaskBackEndApplication.Template, "uses", $techn="", $tags="", $link="")
 Rel(TaskBackEndApplication.TaskBackEndApplication.Notification, TaskBackEndApplication.TaskBackEndApplication.Task, "uses", $techn="", $tags="", $link="")

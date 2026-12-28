@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from '../../app.routes';
 import { NOW } from '../../clock';
+import { spellingsOf } from '../../domain/context-spelling';
 import { Task, TaskPatch } from '../../domain/task';
 import { aTask } from '../../domain/task.mother';
 import { LocalStore } from '../../store/local-store';
@@ -101,6 +102,7 @@ beforeEach(() => {
         provide: LocalStore,
         useValue: {
           tasks: () => Promise.resolve([...held]),
+          contexts: () => Promise.resolve(spellingsOf(held.map((holder) => holder.context))),
           task: (id: string) => Promise.resolve(held.find((task) => task.id === id) ?? null),
         },
       },

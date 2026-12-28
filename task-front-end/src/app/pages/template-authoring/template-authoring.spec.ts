@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { NOW } from '../../clock';
 import { RANDOM } from '../../random';
+import { spellingsOf } from '../../domain/context-spelling';
 import { Task } from '../../domain/task';
 import { aTask } from '../../domain/task.mother';
 import { TaskTemplate } from '../../domain/template';
@@ -115,6 +116,10 @@ beforeEach(() => {
         useValue: {
           templates: () => Promise.resolve([...heldTemplates]),
           tasks: () => Promise.resolve([...heldTasks]),
+          contexts: () =>
+            Promise.resolve(
+              spellingsOf([...heldTasks, ...heldTemplates].map((holder) => holder.context)),
+            ),
         },
       },
       { provide: TemplateService, useValue: templates },
@@ -180,6 +185,18 @@ describe('a new template', () => {
 
     expect(saved?.existing).toBe(false);
     expect(saved?.template.trigger).toMatchObject({ type: 'MIN_MAX', minDays: 10, maxDays: 13 });
+  });
+
+  it('takes over the existing spelling of the context', async () => {
+    heldTasks = [aTask({ context: 'Guitar' })];
+    await open('new');
+
+    await fill('name', 'Snaren vervangen');
+    await fill('context', 'guitar');
+    await fill('definition-name-0', 'Snaren vervangen');
+    await click('.save');
+
+    expect(saved?.template.context).toBe('Guitar');
   });
 });
 

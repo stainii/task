@@ -12,6 +12,7 @@ import { filter, map } from 'rxjs';
 
 import { NOW } from '../clock';
 import { CAP } from '../domain/bands';
+import { spelledAs } from '../domain/context-spelling';
 import { IsoDate, today } from '../domain/dates';
 import { capturePatch, contextsOf, lastUsedContext, matchingTasks } from '../domain/omnibox';
 import { completePatch, dueDatePatch, undoPatch } from '../domain/patches';
@@ -114,6 +115,9 @@ export class Omnibox {
    */
   private readonly heldTemplates = signal<readonly TaskTemplate[]>([]);
 
+  /** The contexts in use, one spelling each. */
+  private readonly contexts = signal<readonly string[]>([]);
+
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -156,13 +160,16 @@ export class Omnibox {
    * contexts marked `general`, a word nothing in the data had ever named. *Decided by
    * recommendation; ADR-0018 names only the first two steps.*
    */
-  protected readonly context = computed(
-    () =>
+  protected readonly context = computed(() =>
+    // The URL and the remembered context may carry a spelling the app no longer shows.
+    spelledAs(
+      this.contexts(),
       this.picked() ??
-      this.standingIn() ??
-      this.remembered() ??
-      lastUsedContext(this.held()) ??
-      Omnibox.FALLBACK_CONTEXT,
+        this.standingIn() ??
+        this.remembered() ??
+        lastUsedContext(this.held()) ??
+        Omnibox.FALLBACK_CONTEXT,
+    ),
   );
 
   /**
@@ -361,10 +368,15 @@ export class Omnibox {
 
   private async reload(): Promise<void> {
     try {
-      const [tasks, templates] = await Promise.all([this.store.tasks(), this.store.templates()]);
+      const [tasks, templates, contexts] = await Promise.all([
+        this.store.tasks(),
+        this.store.templates(),
+        this.store.contexts(),
+      ]);
       this.asOf.set(today(this.now()));
       this.held.set(tasks);
       this.heldTemplates.set(templates);
+      this.contexts.set(contexts);
       this.remembered.set(await this.store.lastContext());
     } catch (error) {
       // Fire-and-forget from an effect: a rejection escaping here is an unhandled one and nothing

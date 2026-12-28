@@ -1,3 +1,4 @@
+import { spelledAs } from './context-spelling';
 import { IsoDate } from './dates';
 import { patchOn } from './patches';
 import { Importance, Task, TaskPatch } from './task';
@@ -42,9 +43,18 @@ export function draftOf(task: Task): TaskDraft {
  * all six would make simply opening a task on a stale device and closing it again revert an edit
  * made on another one. `null` is a value here, exactly as it is on the wire: absent means *no
  * opinion*, present-and-null means *clear it*.
+ *
+ * **A context takes over the existing spelling**, so retyping it with other capitals is no change.
+ *
+ * @param contexts the contexts already in use, one spelling each
  */
-export function changesOf(task: Task, draft: TaskDraft): Record<string, string | null> {
+export function changesOf(
+  task: Task,
+  edited: TaskDraft,
+  contexts: readonly string[],
+): Record<string, string | null> {
   const before = draftOf(task);
+  const draft = { ...edited, context: spelledAs(contexts, edited.context) };
   const changes: Record<string, string | null> = {};
   for (const field of Object.keys(before) as (keyof TaskDraft)[]) {
     if (draft[field] !== before[field]) {
@@ -79,7 +89,12 @@ export function asksAfterItIsDue(draft: TaskDraft): boolean {
  * Returning `null` for an untouched form is the same argument at zero: an empty patch is a row in
  * the history saying that on this date somebody changed nothing.
  */
-export function savePatch(task: Task, draft: TaskDraft, now: Date): TaskPatch | null {
-  const changes = changesOf(task, draft);
+export function savePatch(
+  task: Task,
+  draft: TaskDraft,
+  contexts: readonly string[],
+  now: Date,
+): TaskPatch | null {
+  const changes = changesOf(task, draft, contexts);
   return Object.keys(changes).length === 0 ? null : patchOn(task.id, now, changes);
 }

@@ -1,0 +1,15 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`be.stijnhooft.task.backend.contextmove`
+|Spring components
+|_Configuration properties_
+
+* `b.s.t.b.c.ContextMoveProperties`
+|Bean references
+|* `b.s.t.b.t.TaskContexts` (in Task)
+* `b.s.t.b.t.TemplateContexts` (in Template)
+|Properties
+|* `task.context-move.dry-run` -- `java.lang.Boolean`, default `true`. prints what would change and writes nothing. On unless it is switched off
+* `task.context-move.file` -- `java.nio.file.Path`. the approved list. It holds the owner's data, so it stays outside this repository
+|===

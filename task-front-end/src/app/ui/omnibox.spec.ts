@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from '../app.routes';
 import { NOW } from '../clock';
+import { spellingsOf } from '../domain/context-spelling';
 import { foldOf } from '../domain/fold';
 import { Task, TaskPatch } from '../domain/task';
 import { aTask } from '../domain/task.mother';
@@ -145,6 +146,10 @@ beforeEach(() => {
         provide: LocalStore,
         useValue: {
           tasks: () => Promise.resolve([...held]),
+          contexts: () =>
+            Promise.resolve(
+              spellingsOf([...held, ...heldTemplates].map((holder) => holder.context)),
+            ),
           templates: () => Promise.resolve([...heldTemplates]),
           // Reached only by *Add details*, which really navigates to the task dialog: the harness
           // renders whatever the route lands on, so the boundary has to answer for that screen too.
@@ -383,6 +388,17 @@ describe('marking something done by name', () => {
 });
 
 describe('the context chips', () => {
+  it('captures in the existing spelling, whatever the URL says', async () => {
+    held = [aTask({ context: 'Guitar' })];
+    await standingAt('/in/guitar');
+
+    await type('Snaren kopen');
+    expect(texts('.chip')).toEqual(['Guitar']);
+    await press('Enter');
+
+    expect(captured().context).toBe('Guitar');
+  });
+
   it('offers every context this device knows, marking the one a capture would land in', async () => {
     held = [aTask({ context: 'social' }), aTask({ context: 'house' }), aTask({ context: 'house' })];
     await standingAt('/in/house');

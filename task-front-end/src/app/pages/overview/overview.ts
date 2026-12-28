@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 
 import { NOW } from '../../clock';
 import { visibleWork } from '../../domain/bands';
+import { spelledAs } from '../../domain/context-spelling';
 import { IsoDate, today } from '../../domain/dates';
 import { completePatch, PanelAction, undoPatch } from '../../domain/patches';
 import { Task, TaskPatch } from '../../domain/task';
@@ -99,6 +100,9 @@ export class Overview {
    */
   private readonly heldTemplates = signal<readonly TaskTemplate[]>([]);
 
+  /** The contexts in use, one spelling each. */
+  private readonly contexts = signal<readonly string[]>([]);
+
   /**
    * The date every band and every label on this screen is measured against.
    *
@@ -112,8 +116,17 @@ export class Overview {
 
   protected readonly today = this.asOf.asReadonly();
 
+  /**
+   * The context you are standing in, in the spelling the app shows. The URL may carry another one:
+   * a stored link outlives a respelling.
+   */
+  protected readonly entered = computed(() => {
+    const value = this.value();
+    return value === undefined ? undefined : spelledAs(this.contexts(), value);
+  });
+
   private readonly scoped = computed(() => {
-    const context = this.value();
+    const context = this.entered();
     const held = this.held();
     return context === undefined ? held : held.filter((task) => task.context === context);
   });
@@ -249,7 +262,7 @@ export class Overview {
 
   /** `house — 2 open`, and how to leave. Absent at `/`, where there is no scope to say. */
   protected readonly scope = computed(() => {
-    const context = this.value();
+    const context = this.entered();
     if (context === undefined) {
       return null;
     }
@@ -420,9 +433,11 @@ export class Overview {
     try {
       const tasks = await this.store.tasks();
       const templates = await this.store.templates();
+      const contexts = await this.store.contexts();
       this.asOf.set(today(this.now()));
       this.held.set(tasks);
       this.heldTemplates.set(templates);
+      this.contexts.set(contexts);
     } catch (error) {
       console.error('The overview could not read the local store.', error);
     }

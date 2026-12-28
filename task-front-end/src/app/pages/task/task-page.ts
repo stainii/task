@@ -111,10 +111,10 @@ export class TaskPage {
   private readonly loaded = resource<Loaded, string>({
     params: () => this.id(),
     loader: async ({ params: id }): Promise<Loaded> => {
-      const [task, all] = await Promise.all([this.store.task(id), this.store.tasks()]);
+      const [task, contexts] = await Promise.all([this.store.task(id), this.store.contexts()]);
       // The contexts already in use, so a free label has its known values one keystroke away
       // (`CONTEXT.md`: a context is a label, not an enum).
-      return { task, contexts: [...new Set(all.map((held) => held.context))].sort() };
+      return { task, contexts };
     },
   });
 
@@ -159,7 +159,7 @@ export class TaskPage {
 
   protected readonly changeCount = computed(() => {
     const task = this.task();
-    return task === null ? 0 : Object.keys(changesOf(task, this.draft())).length;
+    return task === null ? 0 : Object.keys(changesOf(task, this.draft(), this.contexts())).length;
   });
 
   /**
@@ -298,7 +298,7 @@ export class TaskPage {
     if (task === null) {
       return;
     }
-    const patch = savePatch(task, this.draft(), this.now());
+    const patch = savePatch(task, this.draft(), this.contexts(), this.now());
     if (patch !== null) {
       // The local write is the acknowledgement; the network is weather.
       await this.sync.record(patch);

@@ -193,12 +193,12 @@ describe('the wire shape a draft becomes', () => {
       ],
     };
 
-    expect(templateOf(draft, 'an-id').taskDefinitions[0].description).toBeNull();
+    expect(templateOf(draft, 'an-id', []).taskDefinitions[0].description).toBeNull();
   });
 
   /** `active` and `activeSince` are the server's. A draft has no honest value to put in them. */
   it('does not claim to know whether the template is active', () => {
-    const template = templateOf({ ...emptyDraft(), name: 'Iets', context: 'house' }, 'an-id');
+    const template = templateOf({ ...emptyDraft(), name: 'Iets', context: 'house' }, 'an-id', []);
 
     expect(template.id).toBe('an-id');
     expect(template.activeSince).toBeNull();
