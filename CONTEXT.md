@@ -80,6 +80,8 @@ A `4xx` means the patch is permanently wrong, so it is dropped and shown in a vi
 list; anything else means the patch is fine and the world is not, so the queue stalls in place rather
 than reordering around it.
 
+It holds patches only. **Focus changes** wait in a queue of their own, so neither holds up the other.
+
 ### Resync
 
 **The server telling a client to throw away what came *from the server* and start from a fresh
@@ -518,7 +520,7 @@ Resolved in [#34](https://github.com/stainii/task/issues/34),
 **Everything painted over the page, painted by the shell.** Two places, both in `app.html`: the
 **corner** — one bottom slot holding either a notice or a toast, never two toasts — and the one date
 confirm. A screen that raises an overlay supplies the *verbs* and never the *coordinate*: undoing is
-still the overview's business, and where the offer stands is not.
+still the screen's business, and where the offer stands is not.
 
 A **toast** is an offer with a deadline, about something that has already happened; it carries a verb
 and about eight seconds in which to press it. A **notice** is a fact you have already lived through,

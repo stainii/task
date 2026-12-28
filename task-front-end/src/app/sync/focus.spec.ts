@@ -55,4 +55,32 @@ describe('fetching the focus weeks', () => {
     expect(status.reachable()).toBe(true);
     vi.restoreAllMocks();
   });
+
+  it('does not fetch while the radio is off, and does not report the server as down', async () => {
+    let asked = 0;
+    answer = () => {
+      asked++;
+      return Promise.reject(new Error('offline'));
+    };
+    status.online.set(false);
+
+    await service.refresh();
+
+    expect(asked).toBe(0);
+    expect(status.reachable()).toBe(true);
+  });
+
+  it('does not let an older answer replace a newer one', async () => {
+    const old = someWeeks({ monday: '2026-05-04' });
+    let arrive: (weeks: FocusWeeks) => void = () => undefined;
+    answer = () => new Promise((resolve) => (arrive = resolve));
+    const slow = service.refresh();
+    answer = () => Promise.resolve(someWeeks());
+    await service.refresh();
+
+    arrive(old);
+    await slow;
+
+    expect((await store.focusWeeks())?.monday).toBe('2026-05-11');
+  });
 });

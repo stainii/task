@@ -1,0 +1,15 @@
+{
+  "rule": "A change that sets the status decides it.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "DONE"
+  }
+}

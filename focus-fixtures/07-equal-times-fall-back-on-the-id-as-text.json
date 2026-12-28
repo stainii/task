@@ -1,0 +1,22 @@
+{
+  "rule": "At the same instant the highest id wins, compared as text. Java's own UUID order would put f before 0.",
+  "changes": [
+    {
+      "id": "ffffffff-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "OPEN",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "DONE"
+  }
+}

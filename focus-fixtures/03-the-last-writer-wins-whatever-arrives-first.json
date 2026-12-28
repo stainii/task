@@ -1,0 +1,22 @@
+{
+  "rule": "The newest change on the client's clock wins, whatever order they arrive in.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:00Z",
+      "status": "OPEN",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "OPEN"
+  }
+}

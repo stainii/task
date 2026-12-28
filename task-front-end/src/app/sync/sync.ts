@@ -1,10 +1,13 @@
 import { computed, effect, inject, Injectable } from '@angular/core';
 
 import { LocalStore } from '../store/local-store';
+import { QueuedFocusChange } from '../domain/focus-changes';
 import { Task, TaskPatch } from '../domain/task';
 import { AuthService } from './auth';
 import { FocusService } from './focus';
+import { FocusOutbox } from './focus-outbox';
 import { Outbox } from './outbox';
+import { Pump } from './pump';
 import { PatchStream } from './stream';
 import { SyncStatus } from './sync-status';
 import { TemplateService } from './templates';
@@ -12,7 +15,8 @@ import { TemplateService } from './templates';
 /**
  * The half of the app that talks to the server, and what happens when it cannot.
  *
- * Everything underneath is deliberately separable: {@link Outbox} is the write side,
+ * Everything underneath is deliberately separable: {@link Outbox} is the write side for tasks,
+ * {@link FocusOutbox} the one for focus blocks,
  * {@link PatchStream} the read side, {@link SyncStatus} what both of them know about the world.
  * This class starts them, feeds them the browser's own signals, and is the one surface the rest of
  * the app sees.
@@ -24,11 +28,9 @@ import { TemplateService } from './templates';
  */
 @Injectable({ providedIn: 'root' })
 export class SyncService {
-  private static readonly MIN_BACKOFF_MS = 1_000;
-  private static readonly MAX_BACKOFF_MS = 60_000;
-
   private readonly store = inject(LocalStore);
   private readonly outbox = inject(Outbox);
+  private readonly focusOutbox = inject(FocusOutbox);
   private readonly stream = inject(PatchStream);
   private readonly status = inject(SyncStatus);
   private readonly auth = inject(AuthService);
@@ -65,8 +67,11 @@ export class SyncService {
   /** Something is queued that a human has to see: FE-029's failed-to-sync list. */
   readonly failures = this.outbox.needsAttention;
 
-  /** How many patches are waiting to go — FE-027's number, on the appbar (#58). */
-  readonly queued = this.outbox.queued;
+  /** The focus changes the server refused. All of them are for a human to see (ADR-0023). */
+  readonly refusedFocusChanges = this.focusOutbox.refusals;
+
+  /** How many changes are waiting to go, in both queues — FE-027's number, on the appbar (#58). */
+  readonly queued = computed(() => this.outbox.queued() + this.focusOutbox.queued());
 
   /**
    * The browser's own answer about the radio, which says nothing about the server.
@@ -86,9 +91,11 @@ export class SyncService {
    */
   readonly storeUnavailable = this.status.storeUnavailable;
 
-  private pumping = false;
-  private pump: Promise<void> | null = null;
-  private wake: (() => void) | null = null;
+  /** One per queue, so a queue that is stuck never holds up the other. */
+  private readonly pumps = [this.outbox, this.focusOutbox].map(
+    (lane) => new Pump(lane, this.status),
+  );
+
   private started = false;
 
   /** What the last reaction to the radio was about, so that only a *change* provokes another. */
@@ -142,6 +149,7 @@ export class SyncService {
       await this.store.ready();
       await this.status.restore();
       await this.outbox.restore();
+      await this.focusOutbox.restore();
     } catch (error) {
       this.status.storeFailed(error);
       return;
@@ -202,6 +210,14 @@ export class SyncService {
     return task;
   }
 
+  /** Records what the user did to a focus block. What {@link record} says about resolving holds here too. */
+  async recordFocusChange(queued: QueuedFocusChange): Promise<void> {
+    await this.store.recordFocusChange(queued);
+    this.status.changed();
+    void this.focusOutbox.refreshQueued();
+    this.send();
+  }
+
   /**
    * Records several patches **in order**, and answers with the one an undo should name.
    *
@@ -235,97 +251,39 @@ export class SyncService {
     return this.auth.logout();
   }
 
-  /** Forgets one failed-to-sync entry — the user has seen it. */
-  forget(patchId: string): Promise<void> {
-    return this.outbox.forget(patchId);
+  /**
+   * Forgets one refused change — the user has seen it.
+   *
+   * Both queues are asked, here and in {@link sendAgain}. An id is unique, and the queue that does not
+   * know it does nothing.
+   */
+  async forget(id: string): Promise<void> {
+    await this.outbox.forget(id);
+    await this.focusOutbox.forget(id);
   }
 
   /**
-   * *Fix and retry*: queues a refused patch again and starts the pump.
+   * *Fix and retry*: queues a refused change again and starts the pump.
    *
    * The pump is started here rather than in the outbox for the same reason every other trigger is:
    * this class owns when the app reaches the network, and the outbox only ever answers *what
    * happened when it did*.
    */
-  async sendAgain(patchId: string): Promise<void> {
-    await this.outbox.sendAgain(patchId);
+  async sendAgain(id: string): Promise<void> {
+    await this.outbox.sendAgain(id);
+    await this.focusOutbox.sendAgain(id);
     this.send();
   }
 
   async stop(): Promise<void> {
     this.listeners?.abort();
     this.listeners = null;
-    this.pumping = false;
-    this.wake?.();
-    await this.pump;
+    await Promise.all(this.pumps.map((pump) => pump.stop()));
     await this.stream.stop();
     this.started = false;
   }
 
-  /**
-   * Drains the outbox, retrying with backoff for as long as it is stalled.
-   *
-   * The loop ends when the queue is empty rather than idling on a timer, so an app with nothing to
-   * send makes no requests at all. Every trigger that could have produced work — a local write,
-   * the radio returning, a login — restarts it.
-   */
   private send(): void {
-    if (this.pumping) {
-      this.wake?.();
-      return;
-    }
-    this.pumping = true;
-    this.pump = this.drainUntilEmpty().finally(() => {
-      this.pumping = false;
-      this.pump = null;
-    });
-  }
-
-  private async drainUntilEmpty(): Promise<void> {
-    let backoff = SyncService.MIN_BACKOFF_MS;
-    while (this.pumping) {
-      let outcome;
-      try {
-        outcome = await this.outbox.drain();
-      } catch (error) {
-        // Nothing above this frame is awaiting the pump, so an escaping rejection is an unhandled
-        // one and no more. The only thing that reaches here is the store failing — a `5xx` is an
-        // outcome, not a throw — and no amount of backoff fixes that.
-        this.status.storeFailed(error);
-        return;
-      }
-      if (outcome === 'drained') {
-        return;
-      }
-      await this.sleep(backoff);
-      backoff = Math.min(backoff * 2, SyncService.MAX_BACKOFF_MS);
-
-      // A retry that trusts what the last `online` event said is not a retry: if that event was
-      // missed, every pass refuses itself and the queue waits for ever (`SyncStatus#refreshOnline`).
-      const before = this.status.online();
-      this.status.refreshOnline();
-      if (!before && this.status.online()) {
-        // And the ladder climbed while the radio was off says nothing about a live link, so it is
-        // dropped rather than carried. Without this, coming back at the cap costs a full minute of
-        // waiting *before* the first attempt and another full minute if that attempt is unlucky,
-        // which is not a ceiling anything can be derived from.
-        backoff = SyncService.MIN_BACKOFF_MS;
-      }
-    }
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(finish, ms);
-      this.wake = finish;
-
-      const clear = () => (this.wake = null);
-
-      function finish(): void {
-        clearTimeout(timer);
-        clear();
-        resolve();
-      }
-    });
+    this.pumps.forEach((pump) => pump.start());
   }
 }

@@ -8,7 +8,7 @@
       >
     </h2>
 
-    @for (change of changes(); track change.patchId) {
+    @for (change of changes(); track change.id) {
       <div class="change">
         <p class="act">{{ change.name }} — {{ change.act }}</p>
         <!--
@@ -24,12 +24,8 @@
           the maximum consequence in the app behind the minimum affordance.
         -->
         <div class="verbs">
-          <button type="button" class="retry" (click)="retry.emit(change.patchId)">
-            Fix and retry
-          </button>
-          <button type="button" class="discard" (click)="discard.emit(change.patchId)">
-            Discard
-          </button>
+          <button type="button" class="retry" (click)="retry.emit(change.id)">Fix and retry</button>
+          <button type="button" class="discard" (click)="discard.emit(change.id)">Discard</button>
         </div>
       </div>
     }

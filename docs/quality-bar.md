@@ -162,7 +162,8 @@ vitest can assert is a vitest, and a documented promise nobody kept is the ficti
 Error Prone. Creating and completing a task are exercised here anyway, because the offline scenarios
 need them; swiping and template firing are not covered end to end at all.
 
-**Installed by #64.** Four scenarios, in `task-front-end/e2e/`, and no more:
+**Installed by #64.** Five scenarios, in `task-front-end/e2e/`, and no more. The fifth came with
+[#106](https://github.com/stainii/task/issues/106):
 
 | file | what only it can see |
 |---|---|
@@ -170,6 +171,7 @@ need them; swiping and template firing are not covered end to end at all.
 | `cold-start-offline.spec.ts` | the document comes from the service worker and the tasks from IndexedDB, with no token |
 | `expired-token-stalls.spec.ts` | a refused patch stalls and prompts, and survives the redirect to Keycloak and back |
 | `stream-resume.spec.ts` | a stranded device catches up on exactly what it missed — no gap, no duplicate |
+| `focus-tick-offline.spec.ts` | a block ticked off offline leaves its own queue, and reaches a second device that has no stream for it |
 
 ```bash
 cd task-front-end && npm run e2e
@@ -185,6 +187,9 @@ Three rules the suite is written to, each of which cost a debugging session:
 - **Assert only on data you created, by name.** The stack is shared and nothing is cleaned between
   runs; the database holds years of real tasks. Nothing here counts rows or reads the overview's
   panels, because whether a row is on screen depends on the band cap and which folds are open.
+  The focus test is the exception: no screen can create a block yet. It ticks off a block of
+  `task-back-end/base-week.example.json`, which `stack.mjs` loads, and opens it again at the end.
+  It counts the blocks of one day, because a block has no name of its own.
 - **Prove the fault you claim to have injected.** `setOffline(true)` does not close an *established*
   connection, so the stream test refuses its reconnect instead — the first version cut nothing and
   passed anyway.
@@ -315,7 +320,7 @@ and [ADR-0005](adr/0005-migration-by-replay-into-one-history.md)'s importer.
 
 ### Shared golden fixtures for anything implemented twice
 
-Three rules in this app exist in both Java and TypeScript, and drift between them would be silent:
+Four rules in this app exist in both Java and TypeScript, and drift between them would be silent:
 
 - **the fold** — [ADR-0004](adr/0004-one-write-verb-two-clocks-offline-sync.md): *no fold rule
   without a fixture*, in [`/fold-fixtures/`](../fold-fixtures/README.md);
@@ -326,9 +331,12 @@ Three rules in this app exist in both Java and TypeScript, and drift between the
   *no firing rule without a fixture*, in [`/firing-fixtures/`](../firing-fixtures/README.md), added
   by [#68](https://github.com/stainii/task/issues/68). The rule under this bar's own *third
   implementation* clause: the server asks a trigger when it **last** came round, the authoring
-  screen asks when it comes round **next**, and the second question got a second answer.
+  screen asks when it comes round **next**, and the second question got a second answer;
+- **the state of a focus block** — [ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md):
+  *no rule without a fixture*, in [`/focus-fixtures/`](../focus-fixtures/README.md), added by
+  [#106](https://github.com/stainii/task/issues/106).
 
-All three directories work the same way, and the mechanism is the point:
+All four directories work the same way, and the mechanism is the point:
 
 - Fixtures live at the repo root, as plain JSON: the inputs plus the expected output, with **every
   field named including the nulls**.
@@ -337,8 +345,8 @@ All three directories work the same way, and the mechanism is the point:
 - **Both suites assert they ran a non-zero count**, so a broken path fails loudly instead of quietly
   testing nothing. That is exactly how #32's pitest run came to measure its own exclusion for four
   months.
-- **The rule under test is callable without a Spring context.** `Task.foldOf`, `TaskTemplate#render`
-  and `Trigger#nextFiringDates` are all on the domain object, which is what keeps the fixture runners
+- **The rule under test is callable without a Spring context.** `Task.foldOf`, `TaskTemplate#render`,
+  `Trigger#nextFiringDates` and `BlockStatus.after` are all on the domain object, which is what keeps the fixture runners
   plain unit tests rather than something that needs a database to say what a date should be.
 
 **A third implementation of anything gets the same treatment.** The test is not "is this logic

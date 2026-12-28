@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +7,8 @@ import { FocusWeeks } from '../../domain/focus';
 import {
   aBlock,
   aBlockWithoutTime,
+  aChange,
+  aQueuedChange,
   aTopic,
   someFixedHours,
   someWeeks,
@@ -16,18 +17,22 @@ import { Task } from '../../domain/task';
 import { aTask } from '../../domain/task.mother';
 import { LocalStore } from '../../store/local-store';
 import { FocusApi } from '../../sync/focus-api';
+import { FocusOutbox } from '../../sync/focus-outbox';
+import { AuthService } from '../../sync/auth';
+import { SyncApi } from '../../sync/sync-api';
 import { SyncService } from '../../sync/sync';
+import { flush, radio } from '../../testing';
+import { Toast, Toasts } from '../../ui/toasts';
 import { Focus } from './focus';
 
 /**
- * The screen over the real store, with a server that never answers. So everything these tests see on
- * screen is there without a connection.
+ * The screen over the real store and the real sync, without a connection. So everything these tests see
+ * on screen is there offline.
  */
-
-const revision = signal(0);
 
 let now: Date;
 let fixture: ComponentFixture<Focus>;
+let fetches: number;
 
 /** 13 May 2026 is a Wednesday. */
 function at(time: string, day = '2026-05-13'): Date {
@@ -58,6 +63,37 @@ async function pick(day: string): Promise<void> {
   await fixture.whenStable();
 }
 
+/** Taps the button with this accessible name, and waits for what follows. */
+async function tap(name: string): Promise<void> {
+  button(name)?.click();
+  await settle();
+}
+
+function button(name: string): HTMLButtonElement | null {
+  return element().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+}
+
+async function undo(): Promise<void> {
+  offer().undo();
+  await settle();
+}
+
+function offer(): Extract<Toast, { kind: 'undoable' }> {
+  const toast = TestBed.inject(Toasts).showing();
+  if (toast?.kind !== 'undoable') {
+    throw new Error('There is no undo on screen.');
+  }
+  return toast;
+}
+
+/** A tap goes through several writes to the store before the screen reads it again. */
+async function settle(): Promise<void> {
+  for (let pass = 0; pass < 50; pass++) {
+    await flush();
+    await fixture.whenStable();
+  }
+}
+
 function element(): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
@@ -84,18 +120,31 @@ describe('the Focus screen', () => {
     // The interval alone: the fake IndexedDB needs the other timers.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     now = at('12:00');
+    radio(false);
+    fetches = 0;
     TestBed.configureTestingModule({
       providers: [
         { provide: NOW, useValue: () => now },
-        { provide: SyncService, useValue: { revision } },
-        { provide: FocusApi, useValue: { weeks: () => Promise.reject(new Error('offline')) } },
+        { provide: AuthService, useValue: { token: () => Promise.resolve({ kind: 'unknown' }) } },
+        { provide: SyncApi, useValue: {} },
+        {
+          provide: FocusApi,
+          useValue: {
+            weeks: () => {
+              fetches++;
+              return Promise.reject(new Error('no server here'));
+            },
+          },
+        },
       ],
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     fixture.destroy();
+    await TestBed.inject(SyncService).stop();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('shows today in order, with the now line between what began and what did not', async () => {
@@ -112,10 +161,10 @@ describe('the Focus screen', () => {
 
     expect(texts('h2')).toEqual(['Wednesday 13 May']);
     expect(texts('.line > li')).toEqual([
-      '07:15 Running 45 min',
+      '07:15 Running 45 min Done',
       '09:00–17:30 Work',
       'Now, 12:00',
-      '20:00 Piano 1 h 30 min',
+      '20:00 Piano 1 h 30 min Done',
     ]);
   });
 
@@ -178,7 +227,7 @@ describe('the Focus screen', () => {
       someWeeks({ topics, blocks: [aBlockWithoutTime(running, 'Wednesday afternoon')] }),
     );
 
-    expect(texts('.block')).toEqual(['Running Wednesday afternoon · 1 h']);
+    expect(texts('.block')).toEqual(['Running Wednesday afternoon · 1 h Done']);
     expect(texts('.block .time')).toEqual([]);
   });
 
@@ -193,7 +242,7 @@ describe('the Focus screen', () => {
     await pick('Fri');
 
     expect(texts('h2')).toEqual(['Friday 15 May']);
-    expect(texts('.line > li')).toEqual(['12:00 Piano 1 h']);
+    expect(texts('.line > li')).toEqual(['12:00 Piano 1 h Done']);
     expect(texts('.block.running')).toEqual([]);
     expect(texts('[aria-pressed=true]')).toEqual(['Fri 15']);
     expect(texts('[aria-current=date]')).toEqual(['Wed 13']);
@@ -237,5 +286,153 @@ describe('the Focus screen', () => {
     await render(someWeeks());
 
     expect(texts('.nothing')).toEqual(['There is no base week yet.']);
+  });
+
+  describe('ticking off a block', () => {
+    const block = aBlock(piano);
+    const weeks = someWeeks({
+      topics,
+      blocks: [block, aBlock(piano, { day: '2026-05-11' }), aBlock(running, { start: '07:15' })],
+    });
+
+    it('takes one tap without a connection, and undo restores it', async () => {
+      await render(weeks);
+      expect(texts('.counts li')).toEqual(['Piano 0 of 2', 'Running 0 of 1']);
+
+      await tap('Done: Piano');
+
+      expect(texts('.block.done')).toEqual(['18:00 Piano 1 h Done']);
+      expect(button('Done: Piano')).toBeNull();
+      expect(texts('.counts li')).toEqual(['Piano 1 of 2', 'Running 0 of 1']);
+      expect(offer().what).toBe('Done — Piano');
+      expect(TestBed.inject(SyncService).queued()).toBe(1);
+
+      await undo();
+
+      expect(texts('.block.done')).toEqual([]);
+      expect(texts('.counts li')).toEqual(['Piano 0 of 2', 'Running 0 of 1']);
+      expect(TestBed.inject(Toasts).showing()).toBeNull();
+      expect(TestBed.inject(SyncService).queued()).toBe(2);
+    });
+
+    it('counts a double tap once, so one undo is enough', async () => {
+      await render(weeks);
+
+      button('Done: Piano')?.click();
+      await tap('Done: Piano');
+      await undo();
+
+      expect(texts('.block.done')).toEqual([]);
+    });
+
+    it('works for a block of a day that is over', async () => {
+      await render(weeks);
+      await pick('Mon');
+
+      await tap('Done: Piano');
+
+      expect(texts('.block.done h3')).toEqual(['Piano']);
+      expect(texts('.counts li')[0]).toBe('Piano 1 of 2');
+    });
+
+    it('closes a running block and completes none of its tasks', async () => {
+      now = at('18:10');
+      const scales = aTask({ name: 'Scales', context: 'Piano' });
+      await render(weeks, [scales]);
+      expect(texts('.block.running h3')).toEqual(['Piano']);
+
+      await tap('Done: Piano');
+
+      expect(texts('.block.running')).toEqual([]);
+      expect((await TestBed.inject(LocalStore).task(scales.id))?.status).toBe('OPEN');
+    });
+  });
+
+  describe('ticking off a task in a block', () => {
+    const weeks = someWeeks({ topics, blocks: [aBlock(piano)] });
+    const songs = ['First', 'Second', 'Third', 'Fourth'].map((name, index) =>
+      aTask({ name, context: 'Piano', dueDate: `2026-05-1${index + 3}` }),
+    );
+
+    beforeEach(() => {
+      now = at('18:10');
+    });
+
+    it('completes it today, and the next one moves up', async () => {
+      await render(weeks, songs);
+      expect(texts('.task')).toEqual(['First', 'Second', 'Third']);
+
+      await tap('Complete: First');
+
+      expect(texts('.task')).toEqual(['Second', 'Third', 'Fourth']);
+      expect(texts('.when')).toEqual(['1 h · 1 task done']);
+      const completed = await TestBed.inject(LocalStore).task(songs[0].id);
+      expect(completed?.status).toBe('COMPLETED');
+      expect(completed?.completedOn).toBe('2026-05-13');
+
+      expect(offer().what).toBe('Completed — First');
+      expect(offer().correction?.on).toBe('2026-05-13');
+      await undo();
+
+      expect(texts('.task')).toEqual(['First', 'Second', 'Third']);
+      expect(texts('.when')).toEqual(['1 h']);
+    });
+
+    it('does not finish the block with its last task', async () => {
+      await render(weeks, songs.slice(0, 1));
+
+      await tap('Complete: First');
+
+      expect(texts('.more')).toEqual(['No open tasks for this block.']);
+      expect(texts('.block.done')).toEqual([]);
+      expect(texts('.counts li')).toEqual(['Piano 0 of 1']);
+    });
+
+    it('closes the block when its time is up, with tasks left, and still says what was done', async () => {
+      await render(weeks, songs);
+      await tap('Complete: First');
+
+      await moveTo(at('19:00'));
+
+      expect(texts('.task')).toEqual([]);
+      expect(texts('.block')).toEqual(['18:00 Piano 1 h · 1 task done Done']);
+      expect(texts('.block.done')).toEqual([]);
+    });
+  });
+
+  it('shows a refused change, with the block open again', async () => {
+    const block = aBlock(piano);
+    const store = TestBed.inject(LocalStore);
+    const queued = aQueuedChange({ change: aChange({ blockId: block.id }), topic: 'Piano' });
+    await store.recordFocusChange(queued);
+    await store.focusChangeRefused(queued, 404);
+    await TestBed.inject(FocusOutbox).restore();
+
+    await render(someWeeks({ topics, blocks: [block] }));
+
+    expect(texts('.act')).toEqual(['Piano, 13 May — marked done']);
+    expect(texts('.block.done')).toEqual([]);
+
+    element().querySelector<HTMLElement>('.discard')?.click();
+    await settle();
+    expect(texts('.act')).toEqual([]);
+  });
+
+  it('fetches every minute while it is on screen, and no longer', async () => {
+    radio(true);
+    await render(someWeeks({ topics }));
+    expect(fetches).toBe(1);
+
+    vi.advanceTimersByTime(60_000);
+    expect(fetches).toBe(2);
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    vi.advanceTimersByTime(60_000);
+    expect(fetches).toBe(2);
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    fixture.destroy();
+    vi.advanceTimersByTime(60_000);
+    expect(fetches).toBe(2);
   });
 });

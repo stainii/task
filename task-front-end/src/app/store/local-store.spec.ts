@@ -1,7 +1,8 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { aTopic, someWeeks } from '../domain/focus.mother';
+import { FocusWeeks } from '../domain/focus';
+import { aQueuedChange, aTopic, someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
 import { aTemplate } from '../domain/template.mother';
@@ -350,6 +351,88 @@ describe('the local store', () => {
       expect(topics?.map((topic) => topic.context)).toEqual(['Personal', 'Piano']);
       expect(await store.contexts()).toEqual(['Personal']);
     });
+
+    it('reads weeks from before there were changes', async () => {
+      const { monday, topics, fixedHours, blocks } = someWeeks();
+      await store.replaceFocusWeeks({
+        monday,
+        topics,
+        fixedHours,
+        blocks,
+      } as unknown as FocusWeeks);
+
+      expect((await store.focusWeeks())?.changes).toEqual([]);
+    });
+  });
+
+  describe('the focus changes it holds', () => {
+    const FIRST = aQueuedChange();
+    const SECOND = aQueuedChange();
+    const changesShown = async () => (await store.focusWeeks())?.changes;
+
+    beforeEach(() => store.replaceFocusWeeks(someWeeks()));
+
+    it('shows a change at once, and queues it in the order it was made', async () => {
+      await store.recordFocusChange(FIRST);
+      await store.recordFocusChange(SECOND);
+      await store.close();
+
+      expect(await changesShown()).toEqual([FIRST.change, SECOND.change]);
+      expect(await store.pendingFocusChanges()).toEqual([FIRST, SECOND]);
+      expect(await store.pendingCount()).toBe(0);
+    });
+
+    it('keeps showing a waiting change when the server’s answer does not have it yet', async () => {
+      await store.recordFocusChange(FIRST);
+
+      await store.replaceFocusWeeks(someWeeks());
+
+      expect(await changesShown()).toEqual([FIRST.change]);
+    });
+
+    it('keeps showing an accepted change until the next answer', async () => {
+      await store.recordFocusChange(FIRST);
+
+      await store.focusChangeAccepted(FIRST);
+
+      expect(await store.pendingFocusChanges()).toEqual([]);
+      expect(await changesShown()).toEqual([FIRST.change]);
+      await store.replaceFocusWeeks(someWeeks());
+      expect(await changesShown()).toEqual([]);
+    });
+
+    it('stops showing a refused change, and remembers it', async () => {
+      await store.recordFocusChange(FIRST);
+      await store.recordFocusChange(SECOND);
+
+      await store.focusChangeRefused(FIRST, 404);
+      await store.close();
+
+      expect(await changesShown()).toEqual([SECOND.change]);
+      expect(await store.pendingFocusChanges()).toEqual([SECOND]);
+      expect(await store.refusedFocusChanges()).toEqual([{ ...FIRST, status: 404 }]);
+    });
+
+    it('queues a refused change again, at the back', async () => {
+      await store.recordFocusChange(FIRST);
+      await store.focusChangeRefused(FIRST, 400);
+      await store.recordFocusChange(SECOND);
+
+      await store.sendFocusChangeAgain(FIRST.change.id);
+      await store.sendFocusChangeAgain('unknown');
+
+      expect(await store.pendingFocusChanges()).toEqual([SECOND, FIRST]);
+      expect(await store.refusedFocusChanges()).toEqual([]);
+    });
+
+    it('forgets a refused change', async () => {
+      await store.recordFocusChange(FIRST);
+      await store.focusChangeRefused(FIRST, 400);
+
+      await store.forgetRefusedFocusChange(FIRST.change.id);
+
+      expect(await store.refusedFocusChanges()).toEqual([]);
+    });
   });
 
   /**
@@ -405,6 +488,10 @@ describe('the local store', () => {
     await store.recordLocalPatch(CREATED);
     await store.replaceTemplates([{ id: 'bins' } as unknown as TaskTemplate]);
     await store.replaceFocusWeeks(someWeeks());
+    const refused = aQueuedChange();
+    await store.recordFocusChange(refused);
+    await store.focusChangeRefused(refused, 400);
+    await store.recordFocusChange(aQueuedChange());
 
     await store.hardReset();
 
@@ -414,6 +501,8 @@ describe('the local store', () => {
     expect(await store.cursor()).toBeNull();
     expect(await store.templates()).toEqual([]);
     expect(await store.focusWeeks()).toBeNull();
+    expect(await store.pendingFocusChanges()).toEqual([]);
+    expect(await store.refusedFocusChanges()).toEqual([]);
   });
 
   /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { rejectedChanges } from './rejections';
+import { focusChangeRows, rejectedChanges } from './rejections';
+import { aChange, aQueuedChange } from '../domain/focus.mother';
 import { SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
 import { aTask } from '../domain/task.mother';
@@ -167,6 +168,33 @@ describe('what reaches the band at all', () => {
 
     const rows = rejectedChanges([refused(first), refused(second)], [task], NOW);
 
-    expect(rows.map((row) => row.patchId)).toEqual(['p1', 'p2']);
+    expect(rows.map((row) => row.id)).toEqual(['p1', 'p2']);
+  });
+});
+
+describe('a refused focus change', () => {
+  it('names the block and the act, also when the block is gone', () => {
+    const done = aQueuedChange({
+      topic: 'Piano',
+      day: '2026-08-12',
+      change: aChange({ dateTime: '2026-08-11T18:00:00+02:00' }),
+    });
+    const undone = { ...done, change: aChange({ status: null, voids: done.change.id }) };
+
+    const rows = focusChangeRows(
+      [
+        { ...done, status: 404 },
+        { ...undone, status: 400 },
+      ],
+      NOW,
+    );
+
+    expect(rows.map((row) => `${row.name} — ${row.act}`)).toEqual([
+      'Piano, 12 Aug — marked done',
+      'Piano, 12 Aug — undone',
+    ]);
+    expect(rows[0].when).toBe('Tuesday');
+    expect(rows[0].why).toContain('removed on another device');
+    expect(rows[1].why).toContain('as it was before');
   });
 });

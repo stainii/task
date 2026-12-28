@@ -18,11 +18,13 @@ import java.util.UUID;
 ///
 /// @param monday the first day of the two weeks, so a client can tell when what it holds is too old
 /// @param topics highest priority first
+/// @param changes every change to the blocks above. The client applies them, so a block has no status here
 public record FocusWeeksDto(
         LocalDate monday,
         List<TopicDto> topics,
         List<FixedHoursDto> fixedHours,
-        List<BlockDto> blocks) {
+        List<BlockDto> blocks,
+        List<FocusChangeDto> changes) {
 
     private static final String HOUR_AND_MINUTE = "HH:mm";
 

@@ -111,7 +111,7 @@ back-end jar, and this app's **production** bundle behind one origin. `e2e/stack
 it, so the command works on a laptop exactly as it does in CI; the containers are left running
 afterwards, so a rerun takes seconds. Browsers come from `npx playwright install --with-deps`, once.
 
-Four scenarios, and no more. They are the ones with no other witness: `setOffline(true)` is the only
+Five scenarios, and no more. They are the ones with no other witness: `setOffline(true)` is the only
 mechanism in the stack that can test ADR-0004's offline contract end to end, and everything a Vitest
 could assert is asserted there instead. `docs/quality-bar.md` §4 lists them and the three rules they
 are written to.

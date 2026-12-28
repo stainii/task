@@ -1,0 +1,29 @@
+{
+  "rule": "The id is what makes a change the same change. Sending it twice adds nothing.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:05Z",
+      "status": null,
+      "voids": "aaaaaaaa-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "OPEN"
+  }
+}

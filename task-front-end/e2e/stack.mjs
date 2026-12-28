@@ -76,6 +76,10 @@ async function main() {
     'Keycloak',
   );
 
+  const jar = process.env['TASK_BACK_END_JAR'] ?? (await defaultJar());
+  // Before the app's own port opens: this run answers `/api/config` too, and then stops.
+  await loadBaseWeek(jar);
+
   await serve({
     port: APP_PORT,
     root: join(frontEnd, 'dist', 'task-front-end', 'browser'),
@@ -83,7 +87,8 @@ async function main() {
   });
   console.log(`The front-end bundle is served on http://localhost:${APP_PORT}.`);
 
-  await backEndJar();
+  console.log(`Starting ${jar}.`);
+  children.push(startJar(jar, [], { stdio: 'inherit' }));
   await waitForOk(`http://localhost:${APP_PORT}/api/config`, 'the back end');
 
   console.log('The stack is up.');
@@ -105,25 +110,59 @@ function compose() {
  * classpath and would otherwise try to manage the containers this script has just started, from a
  * working directory that has no compose file. `application.yml` states why there is no datasource
  * block to inherit.
+ *
+ * @param {string} jar
+ * @param {readonly string[]} args
+ * @param {import('node:child_process').SpawnOptions} options
  */
-async function backEndJar() {
-  const jar = process.env['TASK_BACK_END_JAR'] ?? (await defaultJar());
-  console.log(`Starting ${jar}.`);
-  children.push(
-    spawn('java', [`-Dtask.sse.connection-lifetime=${SSE_LIFETIME}`, '-jar', jar], {
-      cwd: backEnd,
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        SPRING_DOCKER_COMPOSE_ENABLED: 'false',
-        SPRING_DATASOURCE_URL: `jdbc:postgresql://localhost:${POSTGRES_PORT}/mydatabase`,
-        SPRING_DATASOURCE_USERNAME: 'myuser',
-        SPRING_DATASOURCE_PASSWORD: 'secret',
-        SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ISSUER_URI,
-        LOG_DIR: join(backEnd, 'target', 'e2e-logs'),
-      },
-    }),
-  );
+function startJar(jar, args, options) {
+  return spawn('java', [`-Dtask.sse.connection-lifetime=${SSE_LIFETIME}`, '-jar', jar, ...args], {
+    cwd: backEnd,
+    env: {
+      ...process.env,
+      SPRING_DOCKER_COMPOSE_ENABLED: 'false',
+      SPRING_DATASOURCE_URL: `jdbc:postgresql://localhost:${POSTGRES_PORT}/mydatabase`,
+      SPRING_DATASOURCE_USERNAME: 'myuser',
+      SPRING_DATASOURCE_PASSWORD: 'secret',
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ISSUER_URI,
+      LOG_DIR: join(backEnd, 'target', 'e2e-logs'),
+    },
+    ...options,
+  });
+}
+
+/**
+ * The example base week, because the app has no screen yet that makes one.
+ *
+ * The command refuses when there is a base week already. That is every run but the first, and it is fine.
+ *
+ * @param {string} jar
+ * @returns {Promise<void>}
+ */
+function loadBaseWeek(jar) {
+  return new Promise((resolve, reject) => {
+    const child = startJar(
+      jar,
+      ['--spring.profiles.active=base-week', '--task.base-week.file=base-week.example.json'],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    children.push(child);
+    let output = '';
+    child.stdout?.on('data', (chunk) => (output += String(chunk)));
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) {
+        console.log('The example base week is loaded.');
+        resolve();
+      } else if (output.includes('There is a base week already.')) {
+        console.log('There is a base week already.');
+        resolve();
+      } else {
+        console.error(output);
+        reject(new Error(`Loading the base week exited with ${String(code)}.`));
+      }
+    });
+  });
 }
 
 /**

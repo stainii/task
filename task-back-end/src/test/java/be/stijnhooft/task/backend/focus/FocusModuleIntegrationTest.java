@@ -2,11 +2,13 @@ package be.stijnhooft.task.backend.focus;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.TestClock;
+import be.stijnhooft.task.backend.focus.domain.BlockStatus;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
+import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
 import be.stijnhooft.task.backend.focus.service.FocusPlanner;
 import org.assertj.core.groups.Tuple;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.time.Clock;
@@ -25,7 +28,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static be.stijnhooft.task.backend.focus.TopicMother.at;
@@ -52,6 +57,9 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     @Autowired
     private FocusBlockRepository blockRepository;
+
+    @Autowired
+    private FocusChangeRepository changeRepository;
 
     @Autowired
     private FocusPlanner focusPlanner;
@@ -152,6 +160,116 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
     @Test
     void refusesAnUnauthenticatedRead() {
         client().get().uri("/api/focus-weeks").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void aBlockIsTickedOffAndUndone() {
+        var block = plannedBlock();
+        var done = change(block.id(), "DONE", null);
+
+        send(done).expectStatus().isOk();
+        assertThat(statusOf(block)).isEqualTo(BlockStatus.DONE);
+        weeks().jsonPath(changesOf(block) + ".id").isEqualTo(done.get("id").toString())
+                .jsonPath(changesOf(block) + ".status").isEqualTo("DONE")
+                .jsonPath(changesOf(block) + ".dateTime").isEqualTo("2026-05-13T18:00:00.123Z");
+
+        send(change(block.id(), null, done.get("id"))).expectStatus().isOk();
+        assertThat(statusOf(block)).isEqualTo(BlockStatus.OPEN);
+    }
+
+    @Test
+    void aBlockIsReopened() {
+        var block = plannedBlock();
+        send(change(block.id(), "DONE", null)).expectStatus().isOk();
+
+        var reopened = change(block.id(), "OPEN", null);
+        reopened.put("dateTime", "2026-05-13T19:00:00Z");
+        send(reopened).expectStatus().isOk();
+
+        assertThat(statusOf(block)).isEqualTo(BlockStatus.OPEN);
+    }
+
+    /// The answer to the first attempt got lost, so the client sends it again.
+    @Test
+    void aRepeatedChangeHasNoEffect() {
+        var block = plannedBlock();
+        var done = change(block.id(), "DONE", null);
+        send(done).expectStatus().isOk();
+        send(change(block.id(), null, done.get("id"))).expectStatus().isOk();
+
+        send(done).expectStatus().isOk();
+
+        assertThat(statusOf(block)).isEqualTo(BlockStatus.OPEN);
+        assertThat(changeRepository.findByBlockIds(List.of(block.id()))).hasSize(2);
+    }
+
+    @Test
+    void aChangeOnAnUnknownBlockIsNotFound() {
+        send(change(UUID.randomUUID(), "DONE", null)).expectStatus().isNotFound();
+    }
+
+    @Test
+    void aChangeThatCannotBeAppliedIsRefused() {
+        var block = plannedBlock();
+        var withoutTime = change(block.id(), "DONE", null);
+        withoutTime.remove("dateTime");
+
+        send(change(block.id(), null, null)).expectStatus().isBadRequest();
+        send(change(block.id(), "DONE", UUID.randomUUID())).expectStatus().isBadRequest();
+        send(change(block.id(), "SOMETHING_ELSE", null)).expectStatus().isBadRequest();
+        send(withoutTime).expectStatus().isBadRequest();
+
+        assertThat(changeRepository.findByBlockIds(List.of(block.id()))).isEmpty();
+    }
+
+    @Test
+    void refusesAnUnauthenticatedChange() {
+        client().post().uri("/api/focus-changes")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(change(plannedBlock().id(), "DONE", null))
+                .exchange().expectStatus().isUnauthorized();
+    }
+
+    private FocusBlock plannedBlock() {
+        var topic = topicRepository.save(topic(at(MONDAY, "18:00")));
+        focusPlanner.plan();
+        return blocksOf(topic).getFirst();
+    }
+
+    private BlockStatus statusOf(FocusBlock block) {
+        return BlockStatus.after(changeRepository.findByBlockIds(List.of(block.id())));
+    }
+
+    private static Map<String, Object> change(UUID blockId, String status, Object voids) {
+        var change = new HashMap<String, Object>();
+        change.put("id", UUID.randomUUID());
+        change.put("blockId", blockId);
+        change.put("dateTime", voids == null ? "2026-05-13T18:00:00.123Z" : "2026-05-13T18:00:05Z");
+        change.put("status", status);
+        change.put("voids", voids);
+        return change;
+    }
+
+    private RestTestClient.ResponseSpec send(Map<String, Object> change) {
+        return client().post()
+                .uri("/api/focus-changes")
+                .header("Authorization", getAuthorizationHeaderForUser())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(change)
+                .exchange();
+    }
+
+    private RestTestClient.BodyContentSpec weeks() {
+        return client().get()
+                .uri("/api/focus-weeks")
+                .header("Authorization", getAuthorizationHeaderForUser())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody();
+    }
+
+    private static String changesOf(FocusBlock block) {
+        return "$.changes[?(@.blockId=='%s')]".formatted(block.id());
     }
 
     private FocusPlanner plannerAt(Clock clock) {
