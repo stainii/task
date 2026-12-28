@@ -189,6 +189,7 @@ Three rules the suite is written to, each of which cost a debugging session:
   panels, because whether a row is on screen depends on the band cap and which folds are open.
   The focus test is the exception: no screen can create a block yet. It ticks off a block of
   `task-back-end/base-week.example.json`, which `stack.mjs` loads, and opens it again at the end.
+  It counts the blocks of one day, because a block has no name of its own.
 - **Prove the fault you claim to have injected.** `setOffline(true)` does not close an *established*
   connection, so the stream test refuses its reconnect instead — the first version cut nothing and
   passed anyway.

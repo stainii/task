@@ -76,7 +76,7 @@ export function rejectedChanges(
 }
 
 /** The rows for focus blocks (ADR-0023), oldest first. All of them are shown, a `404` too. */
-export function refusedFocusChanges(
+export function focusChangeRows(
   refused: readonly RefusedFocusChange[],
   now: Date,
 ): RejectedChange[] {

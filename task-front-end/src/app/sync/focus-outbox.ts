@@ -41,9 +41,14 @@ export class FocusOutbox extends Lane<QueuedFocusChange> {
     this.status.changed();
   }
 
-  /** Fetches the weeks once the queue is empty, and not after every change in it. */
+  /**
+   * Fetches the weeks once the queue is empty, and not after every change in it.
+   *
+   * It also reads the refusals again. Two tabs share one queue, so the other tab may have been refused.
+   */
   override async drain(): Promise<DrainOutcome> {
     const outcome = await super.drain();
+    this.refusals.set(await this.store.refusedFocusChanges());
     if (this.outdated) {
       this.outdated = false;
       void this.focus.refresh();

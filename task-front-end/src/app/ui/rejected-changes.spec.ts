@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { RejectedChange } from '../../ui/rejections';
+import { RejectedChange } from './rejections';
 import { RejectedChanges } from './rejected-changes';
 
 const COMPLETION: RejectedChange = {

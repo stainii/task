@@ -210,8 +210,8 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
   Nearly every subtle bug on this project has been in here.
 - **Focus changes** ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)) —
   `POST /api/focus-changes` is the only way a client changes **a focus block**. The changes wait in a
-  second queue, beside the outbox, so neither holds up the other. There is no stream: the client fetches
-  the whole of this week and next week again, every minute while Focus is on screen. A block's status is
+  second queue, beside the outbox, so neither holds up the other. There is no stream. The client
+  fetches this week and next week as a whole, every minute while Focus is on screen. A block's status is
   computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),

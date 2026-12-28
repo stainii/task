@@ -40,8 +40,8 @@ export interface RefusedFocusChange extends QueuedFocusChange {
 /**
  * Applies all changes of one block, in whatever order they arrived.
  *
- * It walks from the newest to the oldest. A void only removes a change that came before it, so by the
- * time a change is reached, everything that could void it has been seen.
+ * It walks from the newest to the oldest. A void only removes an earlier change, so this order meets the
+ * void first. The first status that was not voided is the answer.
  */
 export function statusAfter(changes: readonly FocusChange[]): BlockStatus {
   const voided = new Set<string>();

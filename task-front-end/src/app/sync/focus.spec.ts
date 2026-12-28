@@ -56,7 +56,7 @@ describe('fetching the focus weeks', () => {
     vi.restoreAllMocks();
   });
 
-  it('asks nothing while the radio is off, and so blames nobody', async () => {
+  it('does not fetch while the radio is off, and does not report the server as down', async () => {
     let asked = 0;
     answer = () => {
       asked++;

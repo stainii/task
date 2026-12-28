@@ -24,9 +24,8 @@ public enum BlockStatus {
 
     /// Applies all changes of one block, in whatever order they arrived.
     ///
-    /// It walks from the newest to the oldest. A void only removes a change that came before it, so by
-    /// the time a change is reached, everything that could void it has been seen. The first status that
-    /// was not voided is the answer.
+    /// It walks from the newest to the oldest. A void only removes an earlier change, so this order meets
+    /// the void first. The first status that was not voided is the answer.
     public static BlockStatus after(List<FocusChange> changes) {
         var voided = new HashSet<UUID>();
         for (var change : changes.stream().sorted(ORDER.reversed()).toList()) {

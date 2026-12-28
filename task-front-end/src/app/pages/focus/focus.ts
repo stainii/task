@@ -36,10 +36,10 @@ import { SyncService } from '../../sync/sync';
 import { CompletionToast } from '../../ui/completion-toast';
 import { Glyph } from '../../ui/glyph';
 import { GlyphButton } from '../../ui/glyph-button';
-import { refusedFocusChanges } from '../../ui/rejections';
+import { RejectedChanges } from '../../ui/rejected-changes';
+import { focusChangeRows } from '../../ui/rejections';
 import { Toasts } from '../../ui/toasts';
 import { dateLabel, dueLabel, dueTone, durationLabel, tasksDoneLabel } from '../../ui/wording';
-import { RejectedChanges } from '../overview/rejected-changes';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
@@ -126,7 +126,7 @@ export class Focus {
 
   /** Shown here as well as on the overview: this is where the block turns out to be open again. */
   protected readonly refused = computed(() =>
-    refusedFocusChanges(this.sync.refusedFocusChanges(), this.now()),
+    focusChangeRows(this.sync.refusedFocusChanges(), this.now()),
   );
 
   /** The blocks and tasks a tap is being stored for, so a second tap does not do it twice. */

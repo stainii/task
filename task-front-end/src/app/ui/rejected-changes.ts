@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { RejectedChange } from '../../ui/rejections';
+import { RejectedChange } from './rejections';
 
 /**
  * **The changes the server refused**, as a band on the overview above *Due today*
- * ([ADR-0014 §136](../../../../../docs/adr/0014-two-destinations-and-you-capture-by-typing.md)) —
+ * ([ADR-0014 §136](../../../../docs/adr/0014-two-destinations-and-you-capture-by-typing.md)) —
  * the failed-to-sync list ADR-0004 required and never located.
  *
  * **Above the work, not below it**, because a rejection is not diagnostics: it is *something you

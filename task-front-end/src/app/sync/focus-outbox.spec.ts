@@ -109,6 +109,14 @@ describe('the queue of focus changes', () => {
     expect(await shown()).toEqual([SECOND.change.id]);
   });
 
+  it('shows what another tab was refused', async () => {
+    await store.focusChangeRefused(FIRST, 404);
+
+    await outbox.drain();
+
+    expect(outbox.refusals()).toEqual([{ ...FIRST, status: 404 }]);
+  });
+
   it('is not undone on screen by an answer from before the server had the change', async () => {
     let arrive: (weeks: FocusWeeks) => void = () => undefined;
     weeks = () => new Promise((resolve) => (arrive = resolve));

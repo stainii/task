@@ -13,8 +13,7 @@ import { Toasts } from './toasts';
  * row that moves `completedOn` within the horizon — the *"oh wait, that was yesterday"* path a silent
  * swipe or a plain Complete tap would otherwise leave no way back from.
  *
- * One service, because the overview and a focus block both complete a task this way, and the toast is
- * the only place where its day can be corrected.
+ * It is one service, because the overview and a focus block both complete a task this way.
  */
 @Injectable({ providedIn: 'root' })
 export class CompletionToast {

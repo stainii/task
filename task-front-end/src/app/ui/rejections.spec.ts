@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { refusedFocusChanges, rejectedChanges } from './rejections';
+import { focusChangeRows, rejectedChanges } from './rejections';
 import { aChange, aQueuedChange } from '../domain/focus.mother';
 import { SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -181,7 +181,7 @@ describe('a refused focus change', () => {
     });
     const undone = { ...done, change: aChange({ status: null, voids: done.change.id }) };
 
-    const rows = refusedFocusChanges(
+    const rows = focusChangeRows(
       [
         { ...done, status: 404 },
         { ...undone, status: 400 },

@@ -23,11 +23,11 @@ import { lastCompletionFloor } from '../../domain/templates';
 import { LocalStore } from '../../store/local-store';
 import { SyncService } from '../../sync/sync';
 import { CompletionToast } from '../../ui/completion-toast';
-import { refusedFocusChanges, rejectedChanges } from '../../ui/rejections';
+import { RejectedChanges } from '../../ui/rejected-changes';
+import { focusChangeRows, rejectedChanges } from '../../ui/rejections';
 import { Toasts } from '../../ui/toasts';
 import { foldSummary } from '../../ui/wording';
 import { ContextCards } from './context-cards';
-import { RejectedChanges } from './rejected-changes';
 import { TaskPanel } from './task-panel';
 
 /**
@@ -281,7 +281,7 @@ export class Overview {
    */
   protected readonly rejected = computed(() => [
     ...rejectedChanges(this.sync.failures(), this.held(), this.now()),
-    ...refusedFocusChanges(this.sync.refusedFocusChanges(), this.now()),
+    ...focusChangeRows(this.sync.refusedFocusChanges(), this.now()),
   ]);
 
   protected readonly empty = computed(
