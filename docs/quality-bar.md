@@ -336,7 +336,7 @@ Four rules in this app exist in both Java and TypeScript, and drift between them
   by [#68](https://github.com/stainii/task/issues/68). The rule under this bar's own *third
   implementation* clause: the server asks a trigger when it **last** came round, the authoring
   screen asks when it comes round **next**, and the second question got a second answer;
-- **the state of a focus block** — [ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md):
+- **the state of a focus block, and where it may move** — [ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md):
   *no rule without a fixture*, in [`/focus-fixtures/`](../focus-fixtures/README.md), added by
   [#106](https://github.com/stainii/task/issues/106).
 

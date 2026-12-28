@@ -114,8 +114,12 @@ export class Toasts {
     this.timer = setTimeout(() => this.dismiss(toast), Toasts.HORIZON_MS);
   }
 
-  /** Shows an *Undo* that leaves the corner once it is pressed. */
-  offerUndo(what: string, undo: () => Promise<unknown>, extras: UndoExtras = {}): void {
+  /** Shows an *Undo*, and maybe an offer. Both leave the corner once one is pressed. */
+  offerUndo(
+    what: string,
+    undo: () => Promise<unknown>,
+    { correction, offer }: UndoExtras = {},
+  ): void {
     const toast: Toast = {
       kind: 'undoable',
       what,
@@ -123,7 +127,14 @@ export class Toasts {
         this.dismiss(toast);
         void undo();
       },
-      ...extras,
+      correction,
+      offer: offer && {
+        label: offer.label,
+        take: () => {
+          this.dismiss(toast);
+          offer.take();
+        },
+      },
     };
     this.show(toast);
   }

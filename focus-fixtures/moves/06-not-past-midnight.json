@@ -1,0 +1,12 @@
+{
+  "rule": "A block never runs past midnight.",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 45
+  },
+  "to": {
+    "day": "2026-05-14",
+    "start": "23:16"
+  },
+  "allowed": false
+}

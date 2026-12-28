@@ -23,12 +23,12 @@ public class FocusChangeService {
     /// arrive on Monday.
     ///
     /// @throws FocusBlockNotFoundException when there is no such block
-    /// @throws InvalidFocusChangeException when it moves the block out of its week
+    /// @throws InvalidFocusChangeException when it moves the block out of its week or past midnight
     @Transactional
     public void accept(FocusChange change) {
         blockRepository.findById(change.blockId())
                 .orElseThrow(() -> new FocusBlockNotFoundException(change.blockId()))
-                .check(change);
+                .checkMove(change);
         changeRepository.addIfNew(change);
     }
 }

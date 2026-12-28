@@ -1,0 +1,12 @@
+{
+  "rule": "A block never moves to the week before.",
+  "block": {
+    "day": "2026-05-11",
+    "minutes": 60
+  },
+  "to": {
+    "day": "2026-05-10",
+    "start": "09:00"
+  },
+  "allowed": false
+}

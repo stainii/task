@@ -161,7 +161,8 @@ h2 {
   cursor: pointer;
 }
 
-/* The whole card opens the sheet, except for the buttons that stand on top of this. */
+/* The whole card opens the sheet, except for the buttons on top of this: they are
+   positioned too, and come later in the page. */
 .open::after {
   content: '';
   position: absolute;
@@ -181,7 +182,6 @@ h2 {
 .finish,
 .tasks app-glyph-button {
   position: relative;
-  z-index: 1;
 }
 
 .what {

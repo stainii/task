@@ -22,11 +22,12 @@ public record FocusBlock(
 
     private static final int MINUTES_PER_DAY = 24 * 60;
 
-    /// Refuses a move out of the week of this block, so that a bad week does not become next week's debt.
+    /// Refuses a move past midnight, or out of the week of this block, so that a bad week does not become next
+    /// week's debt.
     /// It does not ask whether the moment is free: the user may choose to overlap.
     ///
     /// @throws InvalidFocusChangeException when the change moves this block to where it may not be
-    public void check(FocusChange change) {
+    public void checkMove(FocusChange change) {
         var to = change.day();
         var start = change.start();
         if (to == null || start == null) {

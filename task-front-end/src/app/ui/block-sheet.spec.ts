@@ -197,7 +197,7 @@ describe('the block sheet', () => {
     await open(someWeeks({ topics, allowedMoments, blocks: [block] }), block);
 
     expect(texts('.moments button')).toEqual([]);
-    expect(texts('.note')[0]).toBe('Blocks of this topic lapse.');
+    expect(texts('.note')[0]).toBe('Blocks of this topic lapse, so no moment is offered.');
 
     await fill('select', '2026-05-14');
     await fill('input[type=time]', '19:15');
@@ -247,6 +247,8 @@ describe('the block sheet', () => {
     );
 
     toast().offer?.take();
+    // At once, so that a second tap has nothing left to hit.
+    expect(TestBed.inject(Toasts).showing()).toBeNull();
     await settle();
 
     expect(await stored(tonight)).toEqual({ status: 'OPEN', day: '2026-05-15', start: '20:30' });

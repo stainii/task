@@ -146,7 +146,9 @@ a moment is free: the user may choose to overlap.
 - A `LAPSE` topic gets no proposals at all, before or after its block is missed. The user can still pick a
   day and a time.
 - Moving a block that is *not done* opens it again, in the same change. One undo takes back both.
-- The server refuses a move past midnight, as it refuses a move to another week.
+- A block with only a label takes no moment, because it has no hour.
+- The server refuses a move past midnight, as it refuses a move to another week. The client also refuses a
+  moment that has passed. The server does not, because an offline change may arrive late.
 
 ### Reading: the week as a whole, and no second stream
 

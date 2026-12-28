@@ -109,19 +109,19 @@ export class BlockSheet {
   });
 
   /** Whether this block needs a new moment, so that the first free one stands on top. */
-  protected readonly homeless = computed(
+  protected readonly needsNewMoment = computed(
     () => this.missed() || this.target()?.status === 'NOT_DONE',
   );
 
   /** Why no moment is offered, in words. */
   protected readonly noOffer = computed(() => {
     if (this.target()?.topic.whenMissed === 'LAPSE') {
-      return this.homeless() ? 'Blocks of this topic lapse.' : null;
+      return 'Blocks of this topic lapse, so no moment is offered.';
     }
     if (this.free().length > 0) {
       return null;
     }
-    return this.homeless()
+    return this.needsNewMoment()
       ? 'No free moment is left this week, so this block lapses.'
       : 'No free moment is left this week.';
   });

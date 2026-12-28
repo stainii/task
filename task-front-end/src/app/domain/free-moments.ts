@@ -70,7 +70,13 @@ export function freeMoments(
       !takenByFixedHours &&
       whyNotTo(moving, { day, start }, today, now) === null
     ) {
-      free.set(`${day} ${start}`, { day, start, costsFreeTime });
+      // Two allowed moments may share a time, one of them for this topic only. The cost is said either way.
+      const key = `${day} ${start}`;
+      free.set(key, {
+        day,
+        start,
+        costsFreeTime: costsFreeTime || (free.get(key)?.costsFreeTime ?? false),
+      });
     }
   }
   return [...free.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, moment]) => moment);

@@ -1,0 +1,12 @@
+{
+  "rule": "A block may move to the Sunday of its own week.",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 60
+  },
+  "to": {
+    "day": "2026-05-17",
+    "start": "09:00"
+  },
+  "allowed": true
+}

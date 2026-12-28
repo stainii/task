@@ -71,6 +71,21 @@ describe('the free moments for a block', () => {
     expect(moments.map((moment) => moment.costsFreeTime)).toEqual([false, true]);
   });
 
+  it('say so once when two allowed moments share a time and one costs free time', () => {
+    const costly = anAllowedMoment({ weekday: 'FRIDAY', start: '20:30', costsFreeTime: true });
+    const own = anAllowedMoment({ weekday: 'FRIDAY', start: '20:30', topicId: piano.id });
+
+    for (const allowedMoments of [
+      [costly, own],
+      [own, costly],
+    ]) {
+      const weeks = weeksWith({ allowedMoments });
+      expect(freeMoments(weeks, target(weeks, moving), '2026-05-13', 0)).toEqual([
+        { day: '2026-05-15', start: '20:30', costsFreeTime: true },
+      ]);
+    }
+  });
+
   it.each([
     ['a minute before it', '20:29', 1],
     ['at its start', '20:30', 1],

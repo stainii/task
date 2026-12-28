@@ -33,7 +33,7 @@ it and found 12 — this note's own warning, arriving on schedule, and #58 is th
 | Guidance                                      | State                                                                    |
 | --------------------------------------------- | ------------------------------------------------------------------------ |
 | Standalone components                         | Zero `NgModule`; zero vestigial `standalone: true`                       |
-| Native control flow                           | 139 uses of `@if`/`@for`/`@switch`, including `@else if` on `/status`'s two push failures; zero `*ngIf`/`*ngFor`/`ngClass`/`ngStyle` |
+| Native control flow                           | 138 uses of `@if`/`@for`/`@switch`, including `@else if` on `/status`'s two push failures; zero `*ngIf`/`*ngFor`/`ngClass`/`ngStyle` |
 | `input()` / `output()`                        | Used throughout; zero `@Input`/`@Output`/`EventEmitter`                  |
 | `inject()`                                    | All DI; no constructor-parameter injection                               |
 | `ChangeDetectionStrategy.OnPush`              | All 19 components                                                        |

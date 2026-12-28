@@ -35,11 +35,11 @@
               <li>
                 <button
                   type="button"
-                  [class.first]="$first && homeless()"
+                  [class.first]="$first && needsNewMoment()"
                   (click)="move(target, moment)"
                 >
                   <span>{{ label(moment) }}</span>
-                  @if ($first && homeless()) {
+                  @if ($first && needsNewMoment()) {
                     <span class="hint">first free moment</span>
                   }
                   @if (moment.costsFreeTime) {
