@@ -212,7 +212,7 @@ ul {
   gap: 3px;
 }
 
-/* A name that is too long is cut off here. The grid above says it in full, in the same colour. */
+/* The name of a topic that is too long is cut off here. The grid above says it in full. */
 .schedule li {
   overflow: hidden;
   padding: 0 2px;
@@ -226,10 +226,16 @@ ul {
   position: absolute;
 }
 
+/* A block may start before the fixed hours that it overlaps. */
+.schedule .hours .block {
+  z-index: 1;
+}
+
 .schedule .fixed {
   inset-inline: 0;
   color: var(--app-muted);
   background: var(--app-chip);
+  overflow-wrap: anywhere;
 }
 
 /* The one continuum: from here there is room for the name beside its days. */

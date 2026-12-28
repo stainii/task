@@ -38,17 +38,16 @@
                   >
                     @switch (item.state) {
                       @case ('PLANNED') {
-                        <span class="visually-hidden">Planned, </span>{{ when(item.block) }}
+                        <span aria-hidden="true">{{ timeOrLabel(item.block) }}</span>
                       }
                       @case ('DONE') {
                         <app-glyph name="complete" />
-                        <span class="visually-hidden">Done, {{ when(item.block) }}</span>
                       }
                       @case ('MISSED') {
                         <span aria-hidden="true">–</span>
-                        <span class="visually-hidden">Missed, {{ when(item.block) }}</span>
                       }
                     }
+                    <span class="visually-hidden">{{ spoken(item) }}</span>
                   </li>
                 }
               </ul>
@@ -70,11 +69,11 @@
 }
 
 @if (schedule(); as schedule) {
-  <section class="schedule" aria-label="Hour schedule" [style.--hour.px]="pixels(60)">
+  <section class="schedule" aria-label="Hour schedule" [style.--hour]="hourHeight">
     <div class="axis" aria-hidden="true">
       <div class="hours" [style.height.px]="pixels(schedule.to - schedule.from)">
         @for (hour of hours(); track hour) {
-          <span [style.top.px]="pixels(hour * 60 - schedule.from)">{{ hour }}</span>
+          <span [style.top.px]="hourTop(hour, schedule.from)">{{ hour }}</span>
         }
       </div>
     </div>
@@ -94,37 +93,38 @@
             >
               {{ item.topic.name
               }}<span class="visually-hidden"
-                >, {{ item.block.label }}, {{ words(item.state).toLowerCase() }}</span
+                >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
               >
             </li>
           }
         </ul>
         <ul class="hours" [style.height.px]="pixels(schedule.to - schedule.from)">
-          @for (item of day.fixed; track item.hours.id) {
-            <li
-              class="fixed"
-              [style.top.px]="pixels(item.from - schedule.from)"
-              [style.height.px]="pixels(item.to - item.from)"
-            >
-              {{ item.hours.name
-              }}<span class="visually-hidden">, {{ item.hours.from }}–{{ item.hours.to }}</span>
-            </li>
-          }
-          @for (item of day.timed; track item.block.id) {
-            <li
-              class="block"
-              [class]="item.state.toLowerCase()"
-              [style.--topic]="colour(item.topic)"
-              [style.top.px]="pixels(item.from - schedule.from)"
-              [style.height.px]="pixels(item.to - item.from)"
-              [style.left.%]="(item.lane / item.lanes) * 100"
-              [style.width.%]="100 / item.lanes"
-            >
-              {{ item.topic.name
-              }}<span class="visually-hidden"
-                >, {{ item.block.start }}, {{ words(item.state).toLowerCase() }}</span
+          @for (item of day.timed; track item.kind === 'fixed' ? item.hours.id : item.block.id) {
+            @if (item.kind === 'fixed') {
+              <li
+                class="fixed"
+                [style.top.px]="pixels(item.from - schedule.from)"
+                [style.height.px]="pixels(item.to - item.from)"
               >
-            </li>
+                {{ item.hours.name
+                }}<span class="visually-hidden">, {{ item.hours.from }}–{{ item.hours.to }}</span>
+              </li>
+            } @else {
+              <li
+                class="block"
+                [class]="item.state.toLowerCase()"
+                [style.--topic]="colour(item.topic)"
+                [style.top.px]="pixels(item.from - schedule.from)"
+                [style.height.px]="pixels(item.to - item.from)"
+                [style.left.%]="(item.lane / item.lanes) * 100"
+                [style.width.%]="100 / item.lanes"
+              >
+                {{ item.topic.name
+                }}<span class="visually-hidden"
+                  >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
+                >
+              </li>
+            }
           }
         </ul>
       </div>

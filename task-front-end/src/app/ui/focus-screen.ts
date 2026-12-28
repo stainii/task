@@ -1,10 +1,10 @@
 import { DestroyRef, effect, inject, PendingTasks, Signal, signal } from '@angular/core';
 
-import { NOW } from '../../clock';
-import { IsoDate, today } from '../../domain/dates';
-import { covers, FocusWeeks, Minute, minuteAt, Topic } from '../../domain/focus';
-import { FocusService } from '../../sync/focus';
-import { SyncService } from '../../sync/sync';
+import { NOW } from '../clock';
+import { IsoDate, today } from '../domain/dates';
+import { covers, FocusWeeks, Minute, minuteAt, Topic } from '../domain/focus';
+import { FocusService } from '../sync/focus';
+import { SyncService } from '../sync/sync';
 
 /** Short enough that a block opens within seconds of its start. */
 const TICK_MS = 5_000;

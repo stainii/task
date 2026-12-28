@@ -2,6 +2,7 @@ import { IsoDate } from './dates';
 import {
   DayEntry,
   dayLine,
+  END_OF_DAY,
   FixedHours,
   FocusBlock,
   FocusWeeks,
@@ -75,7 +76,13 @@ interface Span {
   readonly to: Minute;
 }
 
+export interface TimedHours extends Span {
+  readonly kind: 'fixed';
+  readonly hours: FixedHours;
+}
+
 export interface TimedBlock extends WeekBlock, Span {
+  readonly kind: 'block';
   /** Its place among the blocks it overlaps with, from the left. */
   readonly lane: number;
   readonly lanes: number;
@@ -83,8 +90,8 @@ export interface TimedBlock extends WeekBlock, Span {
 
 export interface ScheduleDay {
   readonly day: IsoDate;
-  readonly fixed: readonly (Span & { readonly hours: FixedHours })[];
-  readonly timed: readonly TimedBlock[];
+  /** From morning to evening. */
+  readonly timed: readonly (TimedHours | TimedBlock)[];
   /** The blocks that have a label and no hour. */
   readonly untimed: readonly WeekBlock[];
 }
@@ -94,8 +101,7 @@ export interface HourSchedule extends Span {
   readonly days: readonly ScheduleDay[];
 }
 
-const HOUR = 60;
-const MIDNIGHT: Minute = 24 * HOUR;
+export const HOUR: Minute = 60;
 
 /** What an empty schedule shows. */
 const WORKING_DAY: Span = { from: 8 * HOUR, to: 18 * HOUR };
@@ -106,7 +112,7 @@ export function hourSchedule(
   today: IsoDate,
 ): HourSchedule {
   const schedule = days.map((day) => scheduleDay(day, dayLine(weeks, day), today));
-  const spans = schedule.flatMap((day) => [...day.fixed, ...day.timed]);
+  const spans = schedule.flatMap((day) => day.timed);
   if (spans.length === 0) {
     return { ...WORKING_DAY, days: schedule };
   }
@@ -119,14 +125,16 @@ export function hourSchedule(
 
 function scheduleDay(day: IsoDate, entries: readonly DayEntry[], today: IsoDate): ScheduleDay {
   const blocks = blocksOf(entries, today);
+  const fixed = entries.flatMap((entry): TimedHours[] => {
+    if (entry.kind !== 'fixed') {
+      return [];
+    }
+    const { hours } = entry;
+    return [{ kind: 'fixed', hours, from: minuteOf(hours.from), to: minuteOf(hours.to) }];
+  });
   return {
     day,
-    fixed: entries.flatMap((entry) =>
-      entry.kind === 'fixed'
-        ? [{ hours: entry.hours, from: minuteOf(entry.hours.from), to: minuteOf(entry.hours.to) }]
-        : [],
-    ),
-    timed: inLanes(blocks),
+    timed: [...fixed, ...inLanes(blocks)].sort((a, b) => a.from - b.from),
     untimed: blocks.filter(({ block }) => block.start === null),
   };
 }
@@ -151,14 +159,14 @@ function inLanes(blocks: readonly WeekBlock[]): readonly TimedBlock[] {
       continue;
     }
     const from = minuteOf(entry.block.start);
-    const to = Math.min(from + entry.block.minutes, MIDNIGHT);
+    const to = Math.min(from + entry.block.minutes, END_OF_DAY);
     if (laneEnds.every((end) => end <= from)) {
       closeGroup();
     }
     const free = laneEnds.findIndex((end) => end <= from);
     const lane = free === -1 ? laneEnds.length : free;
     laneEnds[lane] = to;
-    group.push({ ...entry, from, to, lane });
+    group.push({ ...entry, kind: 'block', from, to, lane });
   }
   closeGroup();
   return placed;

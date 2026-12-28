@@ -112,11 +112,20 @@ describe('the week by hour', () => {
     const wednesday = scheduleOf({ blocks: [timed, labelled], fixedHours: [work] }).days[2];
 
     expect(wednesday.day).toBe(WEDNESDAY);
-    expect(wednesday.fixed).toEqual([{ hours: work, from: 9 * 60, to: 17 * 60 + 30 }]);
     expect(wednesday.timed).toMatchObject([
-      { block: timed, from: 18 * 60 + 30, to: 19 * 60 + 15, lane: 0, lanes: 1 },
+      { kind: 'fixed', hours: work, from: 9 * 60, to: 17 * 60 + 30 },
+      { kind: 'block', block: timed, from: 18 * 60 + 30, to: 19 * 60 + 15, lane: 0, lanes: 1 },
     ]);
     expect(wednesday.untimed.map(({ block }) => block)).toEqual([labelled]);
+  });
+
+  it('orders blocks and fixed hours together', () => {
+    const entries = scheduleOf({
+      blocks: [aBlock(piano, { start: '18:00' }), aBlock(piano, { start: '07:15' })],
+      fixedHours: [someFixedHours({ from: '09:00', to: '17:30' })],
+    }).days[2].timed;
+
+    expect(entries.map((entry) => entry.kind)).toEqual(['block', 'fixed', 'block']);
   });
 
   it('runs over whole hours, from the first thing of the week to the last', () => {
@@ -149,7 +158,7 @@ describe('the week by hour', () => {
         aBlock(piano, { start: '19:00', minutes: 60 }),
         aBlock(running, { start: '20:00', minutes: 60 }),
       ],
-    }).days[2].timed.map(({ lane, lanes }) => [lane, lanes]);
+    }).days[2].timed.map((entry) => (entry.kind === 'block' ? [entry.lane, entry.lanes] : null));
 
     expect(lanes).toEqual([
       [0, 2],

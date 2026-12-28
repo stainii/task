@@ -150,6 +150,7 @@ no reason is a test that gets deleted. Behind the token, a spec says which word 
 ## 4. End-to-end tests (Playwright)
 
 Against the **real stack** — the app, Postgres and Keycloak from compose — not a mocked API.
+One answer is an exception: `week-fits.spec.ts` supplies its own week.
 
 `browserContext.setOffline(true)` is the only mechanism in the whole stack that can test ADR-0004's
 offline contract end to end. The shared fold fixtures prove the *rule*; only these prove the browser

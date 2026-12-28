@@ -416,5 +416,8 @@ There is still no sidenav, no bottom bar and no rail. Four tabs must fit at 340p
   stands beside its days.
 - **Every topic has a row**, also when it has no block this week. A paused topic says *paused*. Blocks
   that were planned before the pause still show.
-- **The hour schedule fits the screen too**, so nothing scrolls sideways. A long name is cut off there;
-  the grid above it says the name in full. A block without a start time stands above the hours.
+- **The hour schedule fits the screen too**, so nothing scrolls sideways. A long topic name is cut off
+  there; the grid above it says the name in full. A block without a start time stands above the hours.
+- **A cell shows a check or a dash without a word**, which is an exception to
+  [ADR-0019](0019-verbs-are-glyphs-facts-are-words.md). A word such as *Missed* does not fit in every
+  cell of a phone, and the grid is there to be seen at a glance. The words are there for a screen reader.

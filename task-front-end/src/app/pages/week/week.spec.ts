@@ -216,7 +216,11 @@ describe('the Week screen', () => {
     await render(
       someWeeks({
         topics,
-        blocks: [done, aBlockWithoutTime(running, 'After lunch')],
+        blocks: [
+          done,
+          aBlockWithoutTime(running, 'After lunch'),
+          aBlock(running, { start: '07:15', minutes: 90 }),
+        ],
         fixedHours: [someFixedHours({ from: '09:00', to: '17:30', name: 'Work' })],
         changes: [aChange({ blockId: done.id })],
       }),
@@ -230,9 +234,10 @@ describe('the Week screen', () => {
     expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
     expect(spoken('.schedule h3')[2]).toBe('Wed 13');
     expect(spoken('.schedule li')).toEqual([
-      'Running, After lunch, planned',
+      'Running: Planned, After lunch, 1 h',
+      'Running: Planned, 07:15, 1 h 30 min',
       'Work, 09:00–17:30',
-      'Piano, 18:00, done',
+      'Piano: Done, 18:00, 1 h',
     ]);
 
     toggle()?.click();

@@ -20,6 +20,7 @@ import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
 import { SyncService } from '../../sync/sync';
 import { CompletionToast } from '../../ui/completion-toast';
+import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
 import { Glyph } from '../../ui/glyph';
 import { GlyphButton } from '../../ui/glyph-button';
 import { RejectedChanges } from '../../ui/rejected-changes';
@@ -33,7 +34,6 @@ import {
   tasksDoneLabel,
   weekdayName,
 } from '../../ui/wording';
-import { focusScreen, topicColour, whyNoWeek } from './focus-screen';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;

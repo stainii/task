@@ -1,13 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { FocusBlock, FocusWeeks, Minute, Topic, weekOf } from '../../domain/focus';
-import { BlockState, hourSchedule, TopicRow, weekRows } from '../../domain/week';
+import { BlockState, HOUR, hourSchedule, TopicRow, WeekBlock, weekRows } from '../../domain/week';
 import { LocalStore } from '../../store/local-store';
+import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
 import { Glyph } from '../../ui/glyph';
-import { weekdayName } from '../../ui/wording';
-import { focusScreen, topicColour, whyNoWeek } from '../focus/focus-screen';
-
-const HOUR = 60;
+import { durationLabel, weekdayName } from '../../ui/wording';
 
 /** Tall enough for one line of text in a block of a quarter of an hour. */
 const PIXELS_PER_HOUR = 56;
@@ -100,16 +98,28 @@ export class Week {
     return words.join(', ') || 'no blocks';
   }
 
-  protected when(block: FocusBlock): string {
+  protected timeOrLabel(block: FocusBlock): string {
     return block.start ?? block.label ?? '';
   }
 
-  protected words(state: BlockState): string {
-    return STATE_WORDS[state];
+  /** What a screen reader says for a block: `Done, 18:00`. */
+  protected spoken({ block, state }: WeekBlock): string {
+    return `${STATE_WORDS[state]}, ${this.timeOrLabel(block)}`;
+  }
+
+  protected duration(minutes: number): string {
+    return durationLabel(minutes);
   }
 
   protected colour(topic: Topic): string {
     return topicColour(topic, this.weeks()?.topics ?? []);
+  }
+
+  protected readonly hourHeight = `${PIXELS_PER_HOUR}px`;
+
+  /** How far below the top of the schedule this hour is. */
+  protected hourTop(hour: number, from: Minute): number {
+    return this.pixels(hour * HOUR - from);
   }
 
   protected pixels(minutes: Minute): number {
