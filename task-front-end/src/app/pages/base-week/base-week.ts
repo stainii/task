@@ -120,6 +120,10 @@ export class BaseWeekPage {
   /** Why the last try to save did not work, in words. They stand until the next edit or try. */
   protected readonly problems = signal<readonly string[]>([]);
   protected readonly busy = signal(false);
+
+  /** Not while a request runs: the save sends what was there when it started, and an edit would get lost. */
+  protected readonly editable = computed(() => this.writable() && !this.busy());
+
   protected readonly preview = signal<Preview | null>(null);
 
   /** Set while the user is asked whether to drop the edit. */
@@ -128,7 +132,7 @@ export class BaseWeekPage {
   constructor() {
     effect((onCleanup) => {
       if (this.preview() !== null) {
-        onCleanup(this.overlays.open(() => this.preview.set(null)));
+        onCleanup(this.overlays.open(() => this.closePreview()));
       }
     });
     effect((onCleanup) => {
@@ -274,6 +278,12 @@ export class BaseWeekPage {
     }
   }
 
+  protected closePreview(): void {
+    if (!this.busy()) {
+      this.preview.set(null);
+    }
+  }
+
   protected discard(): void {
     this.edited.set(null);
     this.problems.set([]);
@@ -316,6 +326,10 @@ export class BaseWeekPage {
     } catch (error) {
       this.preview.set(null);
       this.problems.set([whyNotSaved(error)]);
+      if (statusOf(error) === 409) {
+        // So that a discard shows what the other device saved.
+        await this.focus.refresh();
+      }
     } finally {
       this.busy.set(false);
     }
@@ -428,8 +442,13 @@ function overlapLabel({ weekday, first, second }: Overlap): string {
   return `${day}: ${names.join(' and ')} overlap.`;
 }
 
+/** 0 when there was no answer. */
+function statusOf(error: unknown): number {
+  return error instanceof HttpErrorResponse ? error.status : 0;
+}
+
 function whyNotSaved(error: unknown): string {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  const status = statusOf(error);
   if (status === 409) {
     return 'The base week was changed on another device. Discard your changes to see it.';
   }

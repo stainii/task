@@ -97,6 +97,21 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
     }
 
     @Test
+    void everyFieldOfATopicChangesAndOverlappingBlocksAreAccepted() {
+        var topic = aTopic("Piano", aDefinition("TUESDAY", "20:00"));
+        save(aWeek(topic)).expectStatus().isOk();
+
+        topic.put("name", "Music").put("shows", "CONTEXT").put("context", "Music").put("whenMissed", "LAPSE")
+                .put("givesWay", true);
+        var overlapping = aTopic("Running", aDefinition("TUESDAY", "20:15"));
+        save(aWeek(topic, overlapping)).expectStatus().isOk();
+
+        assertThat(topicsNow()).containsExactly(topic, overlapping);
+        assertThat(blocksNextWeek(topic)).hasSize(1);
+        assertThat(blocksNextWeek(overlapping)).hasSize(1);
+    }
+
+    @Test
     void theOrderOfTheTopicsIsTheirPriority() {
         var piano = aTopic("Piano");
         var running = aTopic("Running");

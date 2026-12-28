@@ -401,6 +401,42 @@ describe('the Base week screen', () => {
     expect(field('Name').value).toBe('Piano');
   });
 
+  it('takes no edit while a request runs, because the save would not have it', async () => {
+    await open(someWeeks({ topics: [piano] }));
+    await press('Piano');
+    await fill('Name', 'Keyboard');
+    let answerPreview: (changes: PlanChange[]) => void = () => undefined;
+    previewAnswer = () => new Promise((resolve) => (answerPreview = resolve));
+    saveAnswer = () => new Promise(() => undefined);
+
+    await press('Save…');
+    expect(element().querySelector('fieldset')?.disabled).toBe(true);
+    expect(button('Add a topic')?.disabled).toBe(true);
+    expect(button('Discard changes')?.disabled).toBe(true);
+
+    answerPreview([]);
+    await settle();
+    expect(element().querySelector('fieldset')?.disabled).toBe(false);
+
+    await press('Save the base week');
+    TestBed.inject(Overlays).escape();
+    await settle();
+    expect(words('.sheet')).toHaveLength(1);
+  });
+
+  it('shows what the other device saved after a discard', async () => {
+    await open(someWeeks({ topics: [piano] }));
+    previewAnswer = () => Promise.reject(new HttpErrorResponse({ status: 409 }));
+    served = someWeeks({ revision: 'revision-2', topics: [chores] });
+    await press('Piano');
+    await fill('Name', 'Keyboard');
+
+    await press('Save…');
+    await press('Discard changes');
+
+    expect(words('.topic .title')).toEqual(['Chores']);
+  });
+
   it('can be read without a connection, and not changed', async () => {
     radio(false);
     await open(someWeeks({ topics: [piano] }));

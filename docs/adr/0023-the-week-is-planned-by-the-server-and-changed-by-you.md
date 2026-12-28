@@ -119,7 +119,7 @@ An edit to the base week reaches a planned block only if all three are true:
 *Refined by [#109](https://github.com/stainii/task/issues/109):* planning compares the blocks with the base
 week, and adds, changes or removes what differs. The hourly run and a save use the same code.
 
-- **A block that is over is never added.** A topic that starts on Wednesday does not begin with a missed
+- **A block that has started is never added.** A topic that starts on Wednesday does not begin with a missed
   Monday.
 - **A definition gives at most one block a week.** When its block of this week stays, because it has started
   or was changed, a new weekday counts from next week.

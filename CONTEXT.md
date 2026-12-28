@@ -595,7 +595,7 @@ Resolved in [#104](https://github.com/stainii/task/issues/104),
 ### Focus change
 
 **A record of what you did to a focus block**: ticked it off, skipped it, moved it, or undid one of
-these. The client makes it, it is append-only, and it waits in its own queue until the server accepts
+these. The client makes it, it never changes, and it waits in its own queue until the server accepts
 it. A block's state is its plan with its changes applied.
 
 It follows the rules of a **task patch** and is not one. An act that touches two blocks is one change.

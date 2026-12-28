@@ -9,6 +9,7 @@ import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,9 +63,15 @@ public class BaseWeekService {
                         ? topic.withVersion(stored.get(topic.id()).version())
                         : topic);
         // The topic that showed the rest gives up its place before another one takes it.
-        Stream.concat(removed, topics)
+        var inOrder = Stream.concat(removed, topics)
                 .sorted((a, b) -> Boolean.compare(takesTheRest(a), takesTheRest(b)))
-                .forEach(topicRepository::save);
+                .toList();
+        try {
+            topicRepository.saveAll(inOrder);
+        } catch (OptimisticLockingFailureException _) {
+            // Another device saved after the check above.
+            throw new StaleBaseWeekException();
+        }
 
         allowedMomentRepository.deleteAll();
         allowedMomentRepository.saveAll(edited.allowedMoments());

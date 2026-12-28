@@ -30,7 +30,7 @@
           </button>
 
           @if (opened() === topic.id) {
-            <fieldset [disabled]="!writable()" [attr.aria-label]="topic.name || 'New topic'">
+            <fieldset [disabled]="!editable()" [attr.aria-label]="topic.name || 'New topic'">
               <label class="field">
                 <span>Name</span>
                 <input
@@ -181,7 +181,9 @@
       }
     </ul>
     @if (writable()) {
-      <button type="button" class="add" (click)="addTopic()">Add a topic</button>
+      <button type="button" class="add" [disabled]="!editable()" (click)="addTopic()">
+        Add a topic
+      </button>
     }
 
     @if (overlaps().length > 0) {
@@ -213,7 +215,7 @@
           </button>
 
           @if (opened() === hours.id) {
-            <fieldset class="pairs" [disabled]="!writable()" aria-label="Fixed hours">
+            <fieldset class="pairs" [disabled]="!editable()" aria-label="Fixed hours">
               <label class="field">
                 <span>Name</span>
                 <input
@@ -257,7 +259,9 @@
       }
     </ul>
     @if (writable()) {
-      <button type="button" class="add" (click)="addFixedHours()">Add fixed hours</button>
+      <button type="button" class="add" [disabled]="!editable()" (click)="addFixedHours()">
+        Add fixed hours
+      </button>
     }
   </section>
 
@@ -286,7 +290,7 @@
           </button>
 
           @if (opened() === moment.id) {
-            <fieldset class="pairs" [disabled]="!writable()" aria-label="Allowed moment">
+            <fieldset class="pairs" [disabled]="!editable()" aria-label="Allowed moment">
               <label class="field">
                 <span>Day</span>
                 <select (change)="editMoment(moment.id, { weekday: weekdayIn($event) })">
@@ -352,7 +356,9 @@
       }
     </ul>
     @if (writable()) {
-      <button type="button" class="add" (click)="addMoment()">Add a moment</button>
+      <button type="button" class="add" [disabled]="!editable()" (click)="addMoment()">
+        Add a moment
+      </button>
     }
   </section>
 
@@ -379,16 +385,16 @@
         <button type="button" class="remove" (click)="answer(true)">Leave</button>
       </div>
     } @else {
-      <button type="button" class="primary" [disabled]="!writable() || busy()" (click)="review()">
+      <button type="button" class="primary" [disabled]="!editable()" (click)="review()">
         Save…
       </button>
-      <button type="button" (click)="discard()">Discard changes</button>
+      <button type="button" [disabled]="busy()" (click)="discard()">Discard changes</button>
     }
   </div>
 }
 
 @if (preview(); as preview) {
-  <button type="button" class="scrim" aria-label="Close" (click)="this.preview.set(null)"></button>
+  <button type="button" class="scrim" aria-label="Close" (click)="closePreview()"></button>
   <section
     class="sheet"
     role="dialog"
@@ -424,16 +430,12 @@
       </div>
     }
     <p class="note">
-      Past blocks stay as they are. So do blocks that you ticked off, skipped or moved.
+      Past blocks stay as they are. So do blocks that you ticked off, skipped or moved. Everything
+      else in the base week changes at once.
     </p>
-    <button
-      type="button"
-      class="primary"
-      [disabled]="!writable() || busy()"
-      (click)="save(preview.week)"
-    >
+    <button type="button" class="primary" [disabled]="!editable()" (click)="save(preview.week)">
       Save the base week
     </button>
-    <button type="button" (click)="this.preview.set(null)">Keep editing</button>
+    <button type="button" (click)="closePreview()">Keep editing</button>
   </section>
 }
