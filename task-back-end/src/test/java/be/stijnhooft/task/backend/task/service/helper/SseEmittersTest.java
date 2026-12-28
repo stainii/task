@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -19,7 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ScheduledFuture;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doReturn;
@@ -105,6 +108,22 @@ class SseEmittersTest {
         sseEmitters.emit(emitter, "patch", null, new Unwritable());
 
         assertThat(request.getAsyncResult(0)).isInstanceOf(IllegalStateException.class);
+        assertUnregistered();
+    }
+
+    /// Tomcat refuses to end a request it has already ended itself, which it does when a device drops
+    /// its connection. The send comes from whoever just saved a patch, and that save must not fail.
+    @Test
+    void aStreamTheContainerAlreadyEndedDoesNotFailTheSender() throws Exception {
+        var request = openStream();
+        var asyncContext = (MockAsyncContext) requireNonNull(request.getRequest().getAsyncContext());
+        asyncContext.addDispatchHandler(() -> {
+            throw new IllegalStateException("the request has already ended");
+        });
+
+        assertThatCode(() -> sseEmitters.emitToAllListeners("patch", null, new Unwritable()))
+                .doesNotThrowAnyException();
+
         assertUnregistered();
     }
 
