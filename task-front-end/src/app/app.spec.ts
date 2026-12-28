@@ -68,11 +68,11 @@ describe('App', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('offers exactly the three destinations, and the omnibox', async () => {
+  it('offers exactly the four destinations, and the omnibox', async () => {
     const shell = await navigate('/');
 
     const tabs = [...shell.querySelectorAll('nav.tabs a')].map((a) => a.textContent?.trim());
-    expect(tabs).toEqual(['Tasks', 'Focus', 'Templates']);
+    expect(tabs).toEqual(['Tasks', 'Focus', 'Week', 'Templates']);
     // The omnibox is really on the appbar, not a slot waiting for one (#60).
     expect(shell.querySelector('app-omnibox input.query')).toBeTruthy();
     expect(shell.querySelector('button.more')?.getAttribute('aria-label')).toBe('More');
@@ -91,6 +91,7 @@ describe('App', () => {
     ['/', 'tasks'],
     ['/in/house', 'tasks'],
     ['/focus', 'focus'],
+    ['/week', 'week'],
     ['/templates', 'templates'],
     ['/templates/abc', 'templates'],
     ['/status', 'elsewhere'],

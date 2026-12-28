@@ -1,0 +1,133 @@
+@if (nothing(); as words) {
+  <p class="nothing">{{ words }}</p>
+}
+
+@if (rows().length > 0) {
+  <h2>{{ title() }}</h2>
+
+  <!-- Roles and not a <table>: on a phone the name of a topic stands above its days. -->
+  <div class="grid" role="table" aria-label="Topics by day">
+    <div class="row days" role="row">
+      <span class="topic" role="columnheader"><span class="visually-hidden">Topic</span></span>
+      @for (day of dayNames(); track day.day) {
+        <span
+          role="columnheader"
+          [class.today]="day.today"
+          [attr.aria-current]="day.today ? 'date' : null"
+        >
+          {{ day.name }} <span class="date">{{ day.date }}</span>
+        </span>
+      }
+    </div>
+
+    @for (row of rows(); track row.topic.id) {
+      <div class="row" role="row" [style.--topic]="colour(row.topic)">
+        <span class="topic" role="rowheader">
+          <span class="name">{{ row.topic.name }}</span
+          >&ngsp;<span class="count">{{ count(row) }}</span>
+        </span>
+        @for (day of row.days; track day.day) {
+          <span class="cell" role="cell">
+            @if (day.blocks.length > 0) {
+              <ul>
+                @for (item of day.blocks; track item.block.id) {
+                  <li
+                    class="block"
+                    [class]="item.state.toLowerCase()"
+                    [class.label]="item.block.start === null"
+                  >
+                    @switch (item.state) {
+                      @case ('PLANNED') {
+                        <span aria-hidden="true">{{ timeOrLabel(item.block) }}</span>
+                      }
+                      @case ('DONE') {
+                        <app-glyph name="complete" />
+                      }
+                      @case ('MISSED') {
+                        <span aria-hidden="true">–</span>
+                      }
+                    }
+                    <span class="visually-hidden">{{ spoken(item) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </span>
+        }
+      </div>
+    }
+  </div>
+
+  <button
+    type="button"
+    class="toggle"
+    [attr.aria-expanded]="scheduleOpen()"
+    (click)="toggleSchedule()"
+  >
+    {{ scheduleOpen() ? 'Hide' : 'Show' }} the hour schedule
+  </button>
+}
+
+@if (schedule(); as schedule) {
+  <section class="schedule" aria-label="Hour schedule" [style.--hour]="hourHeight">
+    <div class="axis" aria-hidden="true">
+      <div class="hours" [style.height.px]="pixels(schedule.to - schedule.from)">
+        @for (hour of hours(); track hour) {
+          <span [style.top.px]="hourTop(hour, schedule.from)">{{ hour }}</span>
+        }
+      </div>
+    </div>
+
+    @for (day of schedule.days; track day.day) {
+      @let name = dayNames()[$index];
+      <div class="day">
+        <h3 [class.today]="name.today" [attr.aria-current]="name.today ? 'date' : null">
+          {{ name.name }} <span class="date">{{ name.date }}</span>
+        </h3>
+        <ul class="untimed">
+          @for (item of day.untimed; track item.block.id) {
+            <li
+              class="block"
+              [class]="item.state.toLowerCase()"
+              [style.--topic]="colour(item.topic)"
+            >
+              {{ item.topic.name
+              }}<span class="visually-hidden"
+                >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
+              >
+            </li>
+          }
+        </ul>
+        <ul class="hours" [style.height.px]="pixels(schedule.to - schedule.from)">
+          @for (item of day.timed; track item.kind === 'fixed' ? item.hours.id : item.block.id) {
+            @if (item.kind === 'fixed') {
+              <li
+                class="fixed"
+                [style.top.px]="pixels(item.from - schedule.from)"
+                [style.height.px]="pixels(item.to - item.from)"
+              >
+                {{ item.hours.name
+                }}<span class="visually-hidden">, {{ item.hours.from }}–{{ item.hours.to }}</span>
+              </li>
+            } @else {
+              <li
+                class="block"
+                [class]="item.state.toLowerCase()"
+                [style.--topic]="colour(item.topic)"
+                [style.top.px]="pixels(item.from - schedule.from)"
+                [style.height.px]="pixels(item.to - item.from)"
+                [style.left.%]="(item.lane / item.lanes) * 100"
+                [style.width.%]="100 / item.lanes"
+              >
+                {{ item.topic.name
+                }}<span class="visually-hidden"
+                  >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
+                >
+              </li>
+            }
+          }
+        </ul>
+      </div>
+    }
+  </section>
+}

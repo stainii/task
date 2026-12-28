@@ -90,7 +90,7 @@ function weekdayIndex(day: IsoDate): number {
 /** Minutes since midnight. */
 export type Minute = number;
 
-const END_OF_DAY: Minute = 24 * 60;
+export const END_OF_DAY: Minute = 24 * 60;
 
 export function minuteOf(time: string): Minute {
   const [hours, minutes] = time.split(':').map(Number);

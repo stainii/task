@@ -26,7 +26,7 @@ import { Toasts } from './ui/toasts';
 import { UndoToast } from './ui/undo-toast';
 
 /** The destinations (ADR-0014). Everything else is somewhere you are *sent*. */
-type Destination = 'tasks' | 'focus' | 'templates' | 'elsewhere';
+type Destination = 'tasks' | 'focus' | 'week' | 'templates' | 'elsewhere';
 
 /**
  * The shell: an appbar with an omnibox and a `⋯`, plus the tabs.
@@ -180,6 +180,9 @@ export class App {
     }
     if (url.startsWith('/focus')) {
       return 'focus';
+    }
+    if (url.startsWith('/week')) {
+      return 'week';
     }
     if (url.startsWith('/templates')) {
       return 'templates';

@@ -11,6 +11,7 @@ import { Status } from './pages/status/status';
 import { TaskPage } from './pages/task/task-page';
 import { TemplateAuthoring } from './pages/template-authoring/template-authoring';
 import { Templates } from './pages/templates/templates';
+import { Week } from './pages/week/week';
 
 describe('routes', () => {
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('routes', () => {
     ['/', Overview],
     ['/in/house', Overview],
     ['/focus', Focus],
+    ['/week', Week],
     ['/templates', Templates],
     ['/templates/1e0f', TemplateAuthoring],
     ['/task/1e0f', TaskPage],

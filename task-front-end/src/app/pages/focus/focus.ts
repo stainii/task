@@ -1,56 +1,42 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  PendingTasks,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { NOW } from '../../clock';
 import { IsoDate, today } from '../../domain/dates';
 import {
-  covers,
   DayEntry,
   dayLine,
   FocusWeeks,
-  Minute,
-  minuteAt,
   Progress,
   progressOf,
   tasksDoneIn,
   tasksOf,
   Topic,
   topicCounts,
-  WEEKDAYS,
   weekOf,
 } from '../../domain/focus';
 import { doneChange, FocusChange, undoChange } from '../../domain/focus-changes';
 import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
-import { FocusService } from '../../sync/focus';
 import { SyncService } from '../../sync/sync';
 import { CompletionToast } from '../../ui/completion-toast';
+import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
 import { Glyph } from '../../ui/glyph';
 import { GlyphButton } from '../../ui/glyph-button';
 import { RejectedChanges } from '../../ui/rejected-changes';
 import { focusChangeRows } from '../../ui/rejections';
 import { Toasts } from '../../ui/toasts';
-import { dateLabel, dueLabel, dueTone, durationLabel, tasksDoneLabel } from '../../ui/wording';
+import {
+  dateLabel,
+  dueLabel,
+  dueTone,
+  durationLabel,
+  tasksDoneLabel,
+  weekdayName,
+} from '../../ui/wording';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
-
-/** Short enough that a block opens within seconds of its start. */
-const TICK_MS = 5_000;
-
-/** How soon this screen follows a change made on another device (ADR-0023). */
-const FETCH_MS = 60_000;
-
-const TOPIC_COLOURS = 6;
 
 type BlockEntry = Extract<DayEntry, { kind: 'block' }>;
 
@@ -76,18 +62,21 @@ interface Running extends Progress {
 export class Focus {
   private readonly store = inject(LocalStore);
   private readonly sync = inject(SyncService);
-  private readonly focus = inject(FocusService);
   private readonly toasts = inject(Toasts);
   private readonly completionToast = inject(CompletionToast);
   private readonly now = inject(NOW);
-  private readonly pending = inject(PendingTasks);
 
   /** Undefined until the store has answered, so the screen does not claim that nothing is planned. */
   private readonly weeks = signal<FocusWeeks | null | undefined>(undefined);
   private readonly tasks = signal<readonly Task[]>([]);
 
-  private readonly today = signal<IsoDate>(today(this.now()));
-  private readonly minute = signal<Minute>(minuteAt(this.now()));
+  private readonly screen = focusScreen(async () => {
+    const [weeks, tasks] = await Promise.all([this.store.focusWeeks(), this.store.tasks()]);
+    this.weeks.set(weeks);
+    this.tasks.set(tasks);
+  });
+  private readonly today = this.screen.today;
+  private readonly minute = this.screen.minute;
 
   /** Null follows today, so a screen left open moves on at midnight. */
   private readonly picked = signal<IsoDate | null>(null);
@@ -148,44 +137,14 @@ export class Focus {
 
   /** Why there are no blocks on screen, in words. Null when there are, or when it is not known yet. */
   protected readonly nothing = computed(() => {
-    const weeks = this.weeks();
-    if (weeks === undefined) {
-      return null;
-    }
-    if (weeks === null || !covers(weeks, this.day())) {
-      return 'This week is not on this device yet. It arrives when the server answers.';
-    }
-    if (weeks.topics.length === 0) {
-      return 'There is no base week yet.';
+    const why = whyNoWeek(this.weeks(), this.day());
+    if (why !== null || this.weeks() === undefined) {
+      return why;
     }
     return this.entries().some((entry) => entry.kind === 'block')
       ? null
       : 'No focus blocks this day.';
   });
-
-  constructor() {
-    effect(() => {
-      this.sync.revision();
-      void this.pending.run(() => this.reload());
-    });
-
-    void this.focus.refresh();
-
-    const tick = () => this.tick();
-    const timer = setInterval(tick, TICK_MS);
-    const fetching = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void this.focus.refresh();
-      }
-    }, FETCH_MS);
-    // A hidden page's timers are held back, so a phone that wakes up would show an old minute.
-    document.addEventListener('visibilitychange', tick);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
-      clearInterval(fetching);
-      document.removeEventListener('visibilitychange', tick);
-    });
-  }
 
   protected pick(day: IsoDate): void {
     this.picked.set(day === this.today() ? null : day);
@@ -253,15 +212,14 @@ export class Focus {
     this.busy.add(id);
     try {
       await act();
-      await this.reload();
+      await this.screen.reload();
     } finally {
       this.busy.delete(id);
     }
   }
 
   protected colour(topic: Topic): string {
-    const place = this.topics().indexOf(topic) % TOPIC_COLOURS;
-    return `var(--app-topic-${place + 1})`;
+    return topicColour(topic, this.topics());
   }
 
   protected duration(minutes: number): string {
@@ -279,28 +237,6 @@ export class Focus {
   private topics(): readonly Topic[] {
     return this.weeks()?.topics ?? [];
   }
-
-  private tick(): void {
-    this.today.set(today(this.now()));
-    this.minute.set(minuteAt(this.now()));
-  }
-
-  private async reload(): Promise<void> {
-    try {
-      const [weeks, tasks] = await Promise.all([this.store.focusWeeks(), this.store.tasks()]);
-      this.tick();
-      this.weeks.set(weeks);
-      this.tasks.set(tasks);
-    } catch (error) {
-      // Nobody awaits this, and `SyncStatus.storeUnavailable` already says so on screen.
-      console.error('The Focus screen could not read the local store.', error);
-    }
-  }
-}
-
-function weekdayName(index: number): string {
-  const name = WEEKDAYS[index];
-  return name[0] + name.slice(1).toLowerCase();
 }
 
 function pad(value: number): string {

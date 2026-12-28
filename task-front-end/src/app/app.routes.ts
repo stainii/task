@@ -6,6 +6,7 @@ import { Status } from './pages/status/status';
 import { TaskPage } from './pages/task/task-page';
 import { TemplateAuthoring } from './pages/template-authoring/template-authoring';
 import { Templates } from './pages/templates/templates';
+import { Week } from './pages/week/week';
 
 /**
  * Everything is a route (ADR-0014), because ADR-0012's 07:30 push must land somewhere, FE-014's
@@ -23,6 +24,7 @@ export const routes: Routes = [
   { path: '', component: Overview, title: 'Tasks' },
   { path: 'in/:value', component: Overview, title: 'Tasks' },
   { path: 'focus', component: Focus, title: 'Focus' },
+  { path: 'week', component: Week, title: 'Week' },
   { path: 'templates', component: Templates, title: 'Templates' },
   // `new` is a template id the server will never mint, so authoring a fresh one is the same route
   // as editing an existing one rather than a second component with the same form in it.

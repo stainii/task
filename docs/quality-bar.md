@@ -150,10 +150,12 @@ no reason is a test that gets deleted. Behind the token, a spec says which word 
 ## 4. End-to-end tests (Playwright)
 
 Against the **real stack** — the app, Postgres and Keycloak from compose — not a mocked API.
+One answer is an exception: `week-fits.spec.ts` supplies its own week.
 
 `browserContext.setOffline(true)` is the only mechanism in the whole stack that can test ADR-0004's
 offline contract end to end. The shared fold fixtures prove the *rule*; only these prove the browser
-actually queues and replays. **That, and only that, is what the suite carries.**
+actually queues and replays. **That is what the suite carries**, with one exception: whether a crowded
+screen fits a phone, which only a real browser can measure.
 
 This section originally also promised critical user journeys — *create a task, complete it, swipe to
 cancel, create a template and see it fire*. [#64](https://github.com/stainii/task/issues/64)
@@ -162,8 +164,9 @@ vitest can assert is a vitest, and a documented promise nobody kept is the ficti
 Error Prone. Creating and completing a task are exercised here anyway, because the offline scenarios
 need them; swiping and template firing are not covered end to end at all.
 
-**Installed by #64.** Five scenarios, in `task-front-end/e2e/`, and no more. The fifth came with
-[#106](https://github.com/stainii/task/issues/106):
+**Installed by #64.** Six scenarios, in `task-front-end/e2e/`, and no more. The fifth came with
+[#106](https://github.com/stainii/task/issues/106), the sixth with
+[#107](https://github.com/stainii/task/issues/107):
 
 | file | what only it can see |
 |---|---|
@@ -172,6 +175,7 @@ need them; swiping and template firing are not covered end to end at all.
 | `expired-token-stalls.spec.ts` | a refused patch stalls and prompts, and survives the redirect to Keycloak and back |
 | `stream-resume.spec.ts` | a stranded device catches up on exactly what it missed — no gap, no duplicate |
 | `focus-tick-offline.spec.ts` | a block ticked off offline leaves its own queue, and reaches a second device that has no stream for it |
+| `week-fits.spec.ts` | the Week screen and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
 
 ```bash
 cd task-front-end && npm run e2e

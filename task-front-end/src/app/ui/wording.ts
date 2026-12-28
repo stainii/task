@@ -1,5 +1,6 @@
 import { bucketOf } from '../domain/buckets';
 import { daysUntil, dueIn, IsoDate, today } from '../domain/dates';
+import { WEEKDAYS } from '../domain/focus';
 import { Importance, Task } from '../domain/task';
 
 /**
@@ -100,6 +101,12 @@ export function durationLabel(minutes: number): string {
     return `${rest} min`;
   }
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/** `Monday` for 0. */
+export function weekdayName(index: number): string {
+  const name = WEEKDAYS[index];
+  return name[0] + name.slice(1).toLowerCase();
 }
 
 /** How many tasks were completed during a focus block. */

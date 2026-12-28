@@ -111,9 +111,9 @@ back-end jar, and this app's **production** bundle behind one origin. `e2e/stack
 it, so the command works on a laptop exactly as it does in CI; the containers are left running
 afterwards, so a rerun takes seconds. Browsers come from `npx playwright install --with-deps`, once.
 
-Five scenarios, and no more. They are the ones with no other witness: `setOffline(true)` is the only
-mechanism in the stack that can test ADR-0004's offline contract end to end, and everything a Vitest
-could assert is asserted there instead. `docs/quality-bar.md` §4 lists them and the three rules they
+Six scenarios, and no more. They are the ones with no other witness: `setOffline(true)` is the only
+mechanism in the stack that can test ADR-0004's offline contract end to end, only a real browser can
+say whether a screen fits, and everything a Vitest could assert is asserted there instead. `docs/quality-bar.md` §4 lists them and the three rules they
 are written to.
 
 `ng serve` is not usable here — it emits no service worker, and half of these scenarios are about
