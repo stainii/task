@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../../clock';
+import { spellingsOf } from '../../domain/context-spelling';
 import { addDays } from '../../domain/dates';
 import { foldOf } from '../../domain/fold';
 import { SyncFailure } from '../../domain/sync';
@@ -81,6 +82,10 @@ beforeEach(() => {
         provide: LocalStore,
         useValue: {
           tasks: () => Promise.resolve([...held]),
+          contexts: () =>
+            Promise.resolve(
+              spellingsOf([...held, ...heldTemplates].map((holder) => holder.context)),
+            ),
           templates: () => Promise.resolve([...heldTemplates]),
         },
       },
@@ -287,6 +292,14 @@ describe('the context cards', () => {
 });
 
 describe('entering a context', () => {
+  it('opens the same page whatever capitals the URL carries', async () => {
+    await render([aTask({ name: 'chords', context: 'Guitar', dueDate: TODAY })], 'guitar');
+
+    expect(element().textContent).toContain('chords');
+    expect(texts('.scope strong')).toEqual(['Guitar']);
+    expect(texts('app-context-cards .card.entered .context')).toEqual(['Guitar']);
+  });
+
   it('scopes every band to it', async () => {
     await render(
       [

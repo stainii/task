@@ -172,7 +172,7 @@ export class TemplateAuthoring {
       return { definitions: [], refusal: null };
     }
     try {
-      const firing = renderTemplate(templateOf(this.draft(), this.id()), {
+      const firing = renderTemplate(templateOf(this.draft(), this.id(), []), {
         firingDate: today(this.now()),
         anchor,
         variables: this.answers(),
@@ -407,7 +407,8 @@ export class TemplateAuthoring {
     // The id is minted here for a new template, exactly as it is for a task: the client owns it, so
     // there is nothing to wait for and nothing to reconcile afterwards.
     const id = this.creating() ? crypto.randomUUID() : this.id();
-    await this.templates.save(templateOf(draft, id), { existing: !this.creating() });
+    const template = templateOf(draft, id, await this.store.contexts());
+    await this.templates.save(template, { existing: !this.creating() });
     await this.router.navigate(['/templates']);
   }
 

@@ -167,9 +167,9 @@ must also grant it `task-user`, or it logs in perfectly and gets `403` on every 
 single Spring Boot application, internally divided by Spring Modulith, plus `task-front-end`, an
 Angular PWA. The old `portal` stack it replaces is reference material only.
 
-**Six modules.**
-[ADR-0003](adr/0003-two-modules-with-package-visibility-as-the-boundary.md) named four; `notification`
-and `migration` arrived later with the work that needed them. The authoritative list is always
+**Seven modules.**
+[ADR-0003](adr/0003-two-modules-with-package-visibility-as-the-boundary.md) named four; `notification`,
+`migration` and `contextmove` arrived later with the work that needed them. The authoritative list is always
 [`docs/modules/all-docs.adoc`](modules/all-docs.adoc), which is generated:
 
 | Module | Owns | Why it is its own module |
@@ -178,6 +178,7 @@ and `migration` arrived later with the work that needed them. The authoritative 
 | `template` | `TaskTemplate`, `TaskDefinition`, triggers, the due check | A second aggregate, which *creates* tasks but does not own them. |
 | `notification` | Web Push subscriptions and the 07:30 push | Talks to the outside world; nothing else may. |
 | `migration` | the portal importer | Exists to be deleted after cutover. |
+| `contextmove` | the one-off command that moves tasks and templates to another context | Writes through `task` and `template`, and belongs to neither. |
 | `config` | `Clock`, security, `/api/config` | The one genuinely app-wide thing. |
 | `goal` | nothing yet | A deliberate empty bookmark ([#4](https://github.com/stainii/task/issues/4)). |
 
@@ -318,6 +319,21 @@ archive, and afterwards: the marker was gone, `stijnhooft-realm` with its `task`
 is weak on purpose — there is no real data on the box until [#17](https://github.com/stainii/task/issues/17).
 The data half was drilled on the laptop the same day, against a task written through the API: it came
 back, and the epoch moved.
+
+### Moving tasks and templates to another context
+
+A one-off command in the back-end image ([#115](https://github.com/stainii/task/issues/115)). It reads
+a list with one `id,context` per line, for tasks and templates together. **The list stays outside this
+repository**: it is the data. On the box, from `/home/stijn/task`:
+
+```bash
+deploy/move-contexts.sh /home/stijn/context-moves.csv            # dry run, writes nothing
+deploy/move-contexts.sh /home/stijn/context-moves.csv --apply    # backs up, moves, and checks
+```
+
+`--apply` stops the back-end while it writes; the script says why. A run that stops halfway is finished
+by running it again. Closed tasks on the list are skipped. An id that does not exist refuses the whole
+list. Delete the list afterwards.
 
 ### Putting a fresh copy of portal's data on the box
 

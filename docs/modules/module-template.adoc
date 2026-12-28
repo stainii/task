@@ -6,6 +6,7 @@
 |_Services_
 
 * `b.s.t.b.t.TaskTemplateImport` (via `b.s.t.b.t.service.TaskTemplateImportService`)
+* `b.s.t.b.t.TemplateContexts` (via `b.s.t.b.t.service.TemplateContextsService`)
 |Bean references
 |* `b.s.t.b.t.TaskOccurrences` (in Task)
 |===

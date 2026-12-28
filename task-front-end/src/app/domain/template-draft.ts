@@ -1,3 +1,4 @@
+import { spelledAs } from './context-spelling';
 import { variablesIn } from './render';
 import { Importance } from './task';
 import { Ordinal, StoredTrigger, TaskTemplate, TriggerType, Weekday } from './template';
@@ -289,12 +290,18 @@ const WEEKDAY_ORDER: Record<Weekday, number> = {
  * *the date this template began firing under its current rule*, which no client can know, and
  * `active` moves only through `/deactivation` and `/reactivation` precisely so that changing it
  * always writes the date. Sending a guess here would give reactivation a second, silent route.
+ *
+ * @param contexts the contexts already in use, whose spelling the template takes over
  */
-export function templateOf(draft: TemplateDraft, id: string): TaskTemplate {
+export function templateOf(
+  draft: TemplateDraft,
+  id: string,
+  contexts: readonly string[],
+): TaskTemplate {
   return {
     id,
     name: draft.name.trim(),
-    context: draft.context.trim(),
+    context: spelledAs(contexts, draft.context),
     active: true,
     activeSince: null,
     trigger: triggerOf(draft),

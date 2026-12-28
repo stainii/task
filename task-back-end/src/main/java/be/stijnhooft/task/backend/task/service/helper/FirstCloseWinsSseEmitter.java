@@ -1,5 +1,6 @@
 package be.stijnhooft.task.backend.task.service.helper;
 
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -13,6 +14,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /// The close callback runs from here because Spring's `onCompletion` does not cover every close: it
 /// is never called for an emitter that was closed before the response was attached to it, which is
 /// what a resync does.
+///
+/// Closing never fails. When a device drops its connection, Tomcat ends the request itself and then
+/// refuses to have it ended again. The one closing here is often a thread that is saving a patch, and
+/// somebody else's lost connection is no reason for that save to fail.
+@Slf4j
 class FirstCloseWinsSseEmitter extends SseEmitter {
 
     private boolean closed;
@@ -44,7 +50,11 @@ class FirstCloseWinsSseEmitter extends SseEmitter {
                 return;
             }
             closed = true;
-            close.run();
+            try {
+                close.run();
+            } catch (IllegalStateException e) {
+                log.debug("The container had already ended the request of SSE Emitter {}", this, e);
+            }
             if (closeCallback != null) {
                 closeCallback.run();
             }

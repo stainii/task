@@ -303,6 +303,12 @@ A context is not a kind of task, and carries no behaviour. It is what became of 
 `deployment-name`: things that used to be separate deployments of the same service are now just
 tasks with a different context.
 
+**Capitals and outer spaces do not make a different context; accents do.** "guitar" and "Guitar" are
+one context, on every screen. The app shows one spelling: the one most tasks and templates on the
+device use. Saving a task or template takes over the existing spelling. The fold does not know this
+rule: a patch keeps the value as it was sent. The rule lives in one place,
+`task-front-end/src/app/domain/context-spelling.ts`.
+
 ### Importance / status
 
 Importance is a **required** grade on a task — `I_DO_NOT_REALLY_CARE`, `NOT_SO_IMPORTANT`,

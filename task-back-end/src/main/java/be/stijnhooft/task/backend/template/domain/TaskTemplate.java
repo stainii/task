@@ -162,6 +162,11 @@ public record TaskTemplate(
         return new TaskTemplate(id, name, context, active, today, StoredTrigger.of(trigger), taskDefinitions, version);
     }
 
+    /// Nothing about when this template fires changes, so [#activeSince] stays.
+    public TaskTemplate withContext(String context) {
+        return new TaskTemplate(id, name, context, active, activeSince, storedTrigger, taskDefinitions, version);
+    }
+
     /// **Switched off**: it stops firing, and drops out of the authoring list. Its tasks stay where
     /// they are, still pointing at something real — which is the whole reason this exists instead of
     /// a delete ([#35](https://github.com/stainii/task/issues/35) measured 49% of portal's recurring

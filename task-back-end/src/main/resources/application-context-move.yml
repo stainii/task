@@ -1,0 +1,19 @@
+# The one-off context move (#115). Active only under the `context-move` profile, which the running
+# stack never sets. How to run it: docs/operating-manual.md.
+#
+# Both schedules are off: this process starts beside, or instead of, the real back-end, and must not
+# fire templates or send the push.
+task:
+  due-check:
+    enabled: false
+  daily-push:
+    enabled: false
+
+# It needs no port, and must not take the one a back-end on the same machine uses.
+server:
+  port: 0
+
+# A file of its own, because the real back-end rolls task-back-end.log on the same volume.
+logging:
+  file:
+    name: ${LOG_DIR:logs}/context-move.log

@@ -20,17 +20,21 @@ describe('changesOf', () => {
     // made elsewhere.
     const task = aTask();
 
-    expect(changesOf(task, draftOf(task))).toEqual({});
+    expect(changesOf(task, draftOf(task), [task.context])).toEqual({});
   });
 
   it('carries every field that moved, and only those', () => {
     const task = aTask({ name: 'Ketel ontluchten', context: 'house', importance: 'IMPORTANT' });
 
-    const changes = changesOf(task, {
-      ...draftOf(task),
-      name: 'Ketel ontluchten en bijvullen',
-      importance: 'VERY_IMPORTANT',
-    });
+    const changes = changesOf(
+      task,
+      {
+        ...draftOf(task),
+        name: 'Ketel ontluchten en bijvullen',
+        importance: 'VERY_IMPORTANT',
+      },
+      [task.context],
+    );
 
     expect(changes).toEqual({
       name: 'Ketel ontluchten en bijvullen',
@@ -43,10 +47,21 @@ describe('changesOf', () => {
     // the null would be the fold reading the edit as *leave the due date alone*.
     const task = aTask({ dueDate: '2026-08-30' });
 
-    const changes = changesOf(task, { ...draftOf(task), dueDate: null });
+    const changes = changesOf(task, { ...draftOf(task), dueDate: null }, [task.context]);
 
     expect(changes).toEqual({ dueDate: null });
     expect('dueDate' in changes).toBe(true);
+  });
+
+  it('takes over the existing spelling of a context, and calls a respelling no change', () => {
+    const task = aTask({ context: 'house' });
+
+    expect(changesOf(task, { ...draftOf(task), context: ' GUITAR' }, ['Guitar', 'house'])).toEqual({
+      context: 'Guitar',
+    });
+    expect(changesOf(task, { ...draftOf(task), context: 'House' }, ['Guitar', 'house'])).toEqual(
+      {},
+    );
   });
 });
 
@@ -86,6 +101,7 @@ describe('savePatch', () => {
     const patch = savePatch(
       task,
       { ...draftOf(task), name: 'Was ophangen en opvouwen', dueDate: '2026-08-20' },
+      [task.context],
       NOW,
     );
 
@@ -101,6 +117,6 @@ describe('savePatch', () => {
     // history, all saying that on this date somebody changed nothing.
     const task = aTask();
 
-    expect(savePatch(task, draftOf(task), NOW)).toBeNull();
+    expect(savePatch(task, draftOf(task), [task.context], NOW)).toBeNull();
   });
 });

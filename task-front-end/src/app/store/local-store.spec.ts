@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
+import { aTemplate } from '../domain/template.mother';
 import { LocalStore } from './local-store';
 
 /**
@@ -68,6 +69,26 @@ describe('the local store', () => {
     ]);
 
     expect((await store.task(TASK))?.name).toBe('Tuesday');
+  });
+
+  it('gives tasks and templates of one context one spelling, and stores what was sent', async () => {
+    const lowerCase = patch('aaaaaaaa-0000-0000-0000-000000000004', '2026-03-02T08:00:00Z', {
+      context: 'guitar ',
+    });
+    await store.receivePatches([CREATED, lowerCase]);
+    await store.replaceTemplates([
+      aTemplate({ context: 'Guitar' }),
+      aTemplate({ context: 'Guitar' }),
+    ]);
+
+    expect((await store.tasks()).map((task) => task.context)).toEqual(['Guitar']);
+    expect((await store.task(TASK))?.context).toBe('Guitar');
+    expect((await store.templates()).map((template) => template.context)).toEqual([
+      'Guitar',
+      'Guitar',
+    ]);
+    expect(await store.contexts()).toEqual(['Guitar']);
+    expect((await store.task(TASK))?.history.at(-1)?.changes).toEqual({ context: 'guitar ' });
   });
 
   it('treats a patch id it already holds as a no-op rather than queueing it twice', async () => {
@@ -272,8 +293,8 @@ describe('the local store', () => {
    * to diverge from it.
    */
   describe('the templates it holds', () => {
-    const BINS = { id: 'bins', name: 'Vuilbakken' } as unknown as TaskTemplate;
-    const BOILER = { id: 'boiler', name: 'Onderhoud ketels' } as unknown as TaskTemplate;
+    const BINS = aTemplate({ id: 'bins', name: 'Vuilbakken' });
+    const BOILER = aTemplate({ id: 'boiler', name: 'Onderhoud ketels' });
 
     it('keeps what the server last said', async () => {
       await store.replaceTemplates([BINS, BOILER]);

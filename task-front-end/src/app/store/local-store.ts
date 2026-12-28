@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -255,19 +256,43 @@ export class LocalStore {
     return task;
   }
 
-  /** Every task this device holds: the open ones, plus the closed ones inside the horizon. */
+  /**
+   * Every task this device holds: the open ones, plus the closed ones inside the horizon.
+   *
+   * Like every read here, it gives each context its one spelling (`context-spelling.ts`). The rows
+   * and the patches keep the value as it was sent.
+   */
   async tasks(): Promise<Task[]> {
-    const db = await this.database();
-    const rows = await request<StoredTask[]>(db.transaction('tasks').objectStore('tasks').getAll());
-    return rows.map((row) => row.task);
+    return (await this.held()).tasks;
   }
 
   async task(id: string): Promise<Task | null> {
+    return (await this.tasks()).find((task) => task.id === id) ?? null;
+  }
+
+  /** The contexts in use on this device, by a task or a template, one spelling each. */
+  async contexts(): Promise<string[]> {
+    return (await this.held()).contexts;
+  }
+
+  /**
+   * The tasks and templates, read together because they share one set of contexts: a template
+   * written as `guitar` and a task written as `Guitar` must come out spelled the same.
+   */
+  private async held(): Promise<Held> {
     const db = await this.database();
-    const row = await request<StoredTask | undefined>(
-      db.transaction('tasks').objectStore('tasks').get(id),
-    );
-    return row?.task ?? null;
+    const tx = db.transaction(['tasks', 'templates']);
+    const [rows, templates] = await Promise.all([
+      request<StoredTask[]>(tx.objectStore('tasks').getAll()),
+      request<TaskTemplate[]>(tx.objectStore('templates').getAll()),
+    ]);
+    const tasks = rows.map((row) => row.task);
+    const contexts = spellingsOf([...tasks, ...templates].map((holder) => holder.context));
+    const respelled = <T extends { readonly context: string }>(holder: T): T => ({
+      ...holder,
+      context: spelledAs(contexts, holder.context),
+    });
+    return { tasks: tasks.map(respelled), templates: templates.map(respelled), contexts };
   }
 
   /**
@@ -278,8 +303,7 @@ export class LocalStore {
    * order, and a store that had an opinion about it would be a second one.
    */
   async templates(): Promise<TaskTemplate[]> {
-    const db = await this.database();
-    return request<TaskTemplate[]>(db.transaction('templates').objectStore('templates').getAll());
+    return (await this.held()).templates;
   }
 
   /**
@@ -576,6 +600,12 @@ export class LocalStore {
       (await db).close();
     }
   }
+}
+
+interface Held {
+  readonly tasks: Task[];
+  readonly templates: TaskTemplate[];
+  readonly contexts: string[];
 }
 
 interface StoredTask {
