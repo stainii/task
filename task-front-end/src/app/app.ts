@@ -25,11 +25,11 @@ import { QueuedIndicator } from './ui/queued-indicator';
 import { Toasts } from './ui/toasts';
 import { UndoToast } from './ui/undo-toast';
 
-/** The two destinations (ADR-0014). Everything else is somewhere you are *sent*. */
-type Destination = 'tasks' | 'templates' | 'elsewhere';
+/** The destinations (ADR-0014). Everything else is somewhere you are *sent*. */
+type Destination = 'tasks' | 'focus' | 'templates' | 'elsewhere';
 
 /**
- * The shell: an appbar with an omnibox and a `⋯`, plus two tabs.
+ * The shell: an appbar with an omnibox and a `⋯`, plus the tabs.
  *
  * The tabs are not `routerLinkActive`, because the Tasks destination is two routes — `/` and
  * ADR-0014's `/in/:value` — and entering a context must not look like leaving Tasks.
@@ -177,6 +177,9 @@ export class App {
     // tab that goes dark while a dialog is open reads as having left the app.
     if (url === '/' || url.startsWith('/in/') || url.startsWith('/task/')) {
       return 'tasks';
+    }
+    if (url.startsWith('/focus')) {
+      return 'focus';
     }
     if (url.startsWith('/templates')) {
       return 'templates';

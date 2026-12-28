@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
+import { FocusWeeks } from '../domain/focus';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
@@ -53,9 +54,10 @@ export class LocalStore {
   static readonly DATABASE = 'task';
 
   /**
-   * 2 adds #56's `meta` and `failures` stores to #55's three; 3 adds #61's `templates`.
+   * 2 adds #56's `meta` and `failures` stores to #55's three; 3 adds #61's `templates`;
+   * 4 adds #105's `focus`.
    */
-  static readonly VERSION = 3;
+  static readonly VERSION = 4;
 
   /**
    * Whether the browser granted persistent storage: true, false, or null where it was never asked
@@ -126,6 +128,11 @@ export class LocalStore {
       // radio off, and none of them can wait for a response that is not coming.
       if (!db.objectStoreNames.contains('templates')) {
         db.createObjectStore('templates', { keyPath: 'id' });
+      }
+
+      // The focus weeks, as the server last sent them: one record, because they are one answer.
+      if (!db.objectStoreNames.contains('focus')) {
+        db.createObjectStore('focus');
       }
     });
 
@@ -322,6 +329,38 @@ export class LocalStore {
     for (const template of templates) {
       await request(store.put(template));
     }
+    await committed(tx);
+  }
+
+  /**
+   * The focus weeks this device holds, or null before the first fetch.
+   *
+   * A topic's context gets the spelling its tasks have. It does not count as a use of that context: a
+   * topic holds no tasks, so it must not add a context to the overview or the omnibox.
+   */
+  async focusWeeks(): Promise<FocusWeeks | null> {
+    const db = await this.database();
+    const weeks = await request<FocusWeeks | undefined>(
+      db.transaction('focus').objectStore('focus').get(FOCUS_WEEKS),
+    );
+    if (weeks === undefined) {
+      return null;
+    }
+    const contexts = await this.contexts();
+    return {
+      ...weeks,
+      topics: weeks.topics.map((topic) => ({
+        ...topic,
+        context: topic.context === null ? null : spelledAs(contexts, topic.context),
+      })),
+    };
+  }
+
+  /** Replaces the held weeks with the server's whole answer, as {@link replaceTemplates} does. */
+  async replaceFocusWeeks(weeks: FocusWeeks): Promise<void> {
+    const db = await this.database();
+    const tx = db.transaction('focus', 'readwrite');
+    await request(tx.objectStore('focus').put(weeks, FOCUS_WEEKS));
     await committed(tx);
   }
 
@@ -584,7 +623,7 @@ export class LocalStore {
    */
   async hardReset(): Promise<void> {
     const db = await this.database();
-    const stores = ['tasks', 'patches', 'outbox', 'meta', 'failures', 'templates'];
+    const stores = ['tasks', 'patches', 'outbox', 'meta', 'failures', 'templates', 'focus'];
     const tx = db.transaction(stores, 'readwrite');
     for (const name of stores) {
       await request(tx.objectStore(name).clear());
@@ -601,6 +640,9 @@ export class LocalStore {
     }
   }
 }
+
+/** The key of the one record in the `focus` store. */
+const FOCUS_WEEKS = 'weeks';
 
 interface Held {
   readonly tasks: Task[];

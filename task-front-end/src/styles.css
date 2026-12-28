@@ -63,6 +63,17 @@
    */
   --app-hover: color-mix(in srgb, var(--app-ink) 2%, var(--app-surface));
 
+  /*
+   * One colour per topic on the Focus screen, by its place in the priority order. They only help to
+   * recognise a block: its name says which topic it is.
+   */
+  --app-topic-1: light-dark(#2e7d32, #8bd18e);
+  --app-topic-2: light-dark(#d9480f, #ff9d6b);
+  --app-topic-3: light-dark(#3f51b5, #aab4ff);
+  --app-topic-4: light-dark(#b0307c, #f29ccb);
+  --app-topic-5: light-dark(#5b5f6b, #b9bdc9);
+  --app-topic-6: light-dark(#0b7285, #6fcfe0);
+
   /* the 10px left edge on every task panel (FE-005) */
   --app-stripe-width: 10px;
 

@@ -56,3 +56,5 @@ task:
     enabled: false
   daily-push:
     enabled: false
+  focus-planning:
+    enabled: false

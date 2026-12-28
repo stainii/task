@@ -43,12 +43,10 @@ export interface VisibleWork {
  * clock read per task can put two tasks on opposite sides of midnight.
  */
 export function visibleWork(tasks: readonly Task[], today: IsoDate): VisibleWork {
-  // Both closed statuses. Portal filtered `status != "COMPLETED"` only, so every cancelled task
-  // stayed on the overview for ever — ranked, coloured and counted like live work.
-  const open = tasks.filter((task) => task.status === 'OPEN').sort(byRank(today));
+  const open = openInRank(tasks, today);
 
-  const started = open.filter((task) => daysUntil(today, task.startDate) <= 0);
-  const notStarted = open.filter((task) => daysUntil(today, task.startDate) > 0);
+  const started = open.filter((task) => hasStarted(task, today));
+  const notStarted = open.filter((task) => !hasStarted(task, today));
 
   const due = started.filter((task) => isDue(task, today));
   const rest = started.filter((task) => !isDue(task, today));
@@ -69,8 +67,23 @@ export function visibleWork(tasks: readonly Task[], today: IsoDate): VisibleWork
   };
 }
 
+/** Every open task that has started, in the overview's order. A focus block picks its tasks from these. */
+export function startedWork(tasks: readonly Task[], today: IsoDate): readonly Task[] {
+  return openInRank(tasks, today).filter((task) => hasStarted(task, today));
+}
+
+function openInRank(tasks: readonly Task[], today: IsoDate): Task[] {
+  // Both closed statuses. Portal filtered `status != "COMPLETED"` only, so every cancelled task
+  // stayed on the overview for ever — ranked, coloured and counted like live work.
+  return tasks.filter((task) => task.status === 'OPEN').sort(byRank(today));
+}
+
+function hasStarted(task: Task, today: IsoDate): boolean {
+  return daysUntil(today, task.startDate) <= 0;
+}
+
 /** Overdue or due today — **one set, not two rules**, which is what makes the guarantee sayable. */
-function isDue(task: Task, today: IsoDate): boolean {
+export function isDue(task: Task, today: IsoDate): boolean {
   const days = dueIn(task.dueDate, today);
   return days !== null && days <= 0;
 }

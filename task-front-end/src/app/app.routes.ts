@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { Focus } from './pages/focus/focus';
 import { Overview } from './pages/overview/overview';
 import { Status } from './pages/status/status';
 import { TaskPage } from './pages/task/task-page';
@@ -16,11 +17,12 @@ import { Templates } from './pages/templates/templates';
  * link. Recorded as decided-by-recommendation; reverting is a one-line change.
  *
  * **Lazy loading stays dropped** (FE-031). It existed because there were seven apps behind a menu,
- * and there are now two destinations — so every component here is imported eagerly.
+ * and there are now a handful of destinations — so every component here is imported eagerly.
  */
 export const routes: Routes = [
   { path: '', component: Overview, title: 'Tasks' },
   { path: 'in/:value', component: Overview, title: 'Tasks' },
+  { path: 'focus', component: Focus, title: 'Focus' },
   { path: 'templates', component: Templates, title: 'Templates' },
   // `new` is a template id the server will never mint, so authoring a fresh one is the same route
   // as editing an existing one rather than a second component with the same form in it.

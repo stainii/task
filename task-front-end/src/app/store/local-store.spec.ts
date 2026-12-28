@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { aTopic, someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
 import { aTemplate } from '../domain/template.mother';
@@ -324,6 +325,33 @@ describe('the local store', () => {
     });
   });
 
+  describe('the focus weeks it holds', () => {
+    it('keeps the last answer whole, across a lost connection', async () => {
+      const weeks = someWeeks({ topics: [aTopic()] });
+      await store.replaceFocusWeeks(someWeeks({ topics: [aTopic(), aTopic()] }));
+      await store.replaceFocusWeeks(weeks);
+      await store.close();
+
+      expect(await store.focusWeeks()).toEqual(weeks);
+    });
+
+    it('spells the context of a topic as its tasks do, and adds no context of its own', async () => {
+      await store.receivePatches([CREATED]);
+      await store.replaceFocusWeeks(
+        someWeeks({
+          topics: [
+            aTopic({ shows: 'CONTEXT', context: 'personal ' }),
+            aTopic({ shows: 'CONTEXT', context: 'Piano' }),
+          ],
+        }),
+      );
+
+      const topics = (await store.focusWeeks())?.topics;
+      expect(topics?.map((topic) => topic.context)).toEqual(['Personal', 'Piano']);
+      expect(await store.contexts()).toEqual(['Personal']);
+    });
+  });
+
   /**
    * The two questions [#58](https://github.com/stainii/task/issues/58) asks of the outbox: **how
    * many are waiting**, for the appbar indicator, and **put this one back**, for the rejected band's
@@ -376,6 +404,7 @@ describe('the local store', () => {
   it('empties everything on a hard reset', async () => {
     await store.recordLocalPatch(CREATED);
     await store.replaceTemplates([{ id: 'bins' } as unknown as TaskTemplate]);
+    await store.replaceFocusWeeks(someWeeks());
 
     await store.hardReset();
 
@@ -384,6 +413,7 @@ describe('the local store', () => {
     expect(await store.task(TASK)).toBeNull();
     expect(await store.cursor()).toBeNull();
     expect(await store.templates()).toEqual([]);
+    expect(await store.focusWeeks()).toBeNull();
   });
 
   /**

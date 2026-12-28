@@ -5,6 +5,10 @@ plantuml::components.puml[,,format=svg]
 plantuml::module-config.puml[,,format=svg]
 include::module-config.adoc[]
 
+== Focus
+plantuml::module-focus.puml[,,format=svg]
+include::module-focus.adoc[]
+
 == Goal
 plantuml::module-goal.puml[,,format=svg]
 include::module-goal.adoc[]

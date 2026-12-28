@@ -8,6 +8,10 @@ task-back-end/http-requests/http-client.env.json
 *.env
 !*.example.env
 
+# The owner's base week (#105). Only the invented example is committed.
+base-week*.json
+!base-week.example.json
+
 # Local Claude Code / agent state: per-user settings, launch configs (they hold
 # machine-specific absolute paths), worktrees, and the installed skills (Angular's
 # own, pinned in skills-lock.json and reinstallable from it).

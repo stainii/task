@@ -1,0 +1,87 @@
+<div class="days" role="group" aria-label="Days of this week">
+  @for (button of dayButtons(); track button.day) {
+    <button
+      type="button"
+      [class.today]="button.today"
+      [attr.aria-current]="button.today ? 'date' : null"
+      [attr.aria-pressed]="button.picked"
+      (click)="pick(button.day)"
+    >
+      <span>{{ button.name }}</span>
+      <span class="date">{{ button.date }}</span>
+    </button>
+  }
+</div>
+
+<h2>{{ title() }}</h2>
+
+@if (nothing(); as words) {
+  <p class="nothing">{{ words }}</p>
+}
+
+<ol class="line">
+  @for (entry of entries(); track entry.kind === 'block' ? entry.block.id : entry.hours.id) {
+    @if ($index === nowIndex()) {
+      <li class="now">Now, {{ clock() }}</li>
+    }
+
+    @if (entry.kind === 'fixed') {
+      <li class="fixed">
+        <span class="time">{{ entry.hours.from }}–{{ entry.hours.to }}</span>
+        {{ entry.hours.name }}
+      </li>
+    } @else {
+      @let running = this.running(entry);
+      <li class="block" [class.running]="running" [style.--topic]="colour(entry.topic)">
+        <div class="what">
+          @if (entry.block.start) {
+            <span class="time">{{ entry.block.start }}</span>
+          }
+          <h3>{{ entry.topic.name }}</h3>
+          <p class="when">
+            @if (entry.block.label) {
+              {{ entry.block.label }} ·
+            }
+            {{ duration(entry.block.minutes) }}
+          </p>
+        </div>
+
+        @if (running) {
+          <p class="left">{{ duration(running.minutesLeft) }} left</p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Time used"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="running.percent"
+          >
+            <div [style.width.%]="running.percent"></div>
+          </div>
+
+          @if (running.tasks.length > 0) {
+            <ul class="tasks">
+              @for (task of running.tasks; track task.id) {
+                <li>
+                  <span class="task">{{ task.name }}</span>
+                  @if (task.dueDate) {
+                    <span class="due" [class]="'tone-' + tone(task)">{{ due(task) }}</span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (running.more > 0) {
+              <p class="more">and {{ running.more }} more</p>
+            }
+          } @else if (entry.topic.shows !== 'NONE') {
+            <p class="more">No open tasks for this block.</p>
+          }
+        }
+      </li>
+    }
+  }
+
+  @if (nowIndex() === entries().length) {
+    <li class="now">Now, {{ clock() }}</li>
+  }
+</ol>

@@ -3,6 +3,7 @@ import { computed, effect, inject, Injectable } from '@angular/core';
 import { LocalStore } from '../store/local-store';
 import { Task, TaskPatch } from '../domain/task';
 import { AuthService } from './auth';
+import { FocusService } from './focus';
 import { Outbox } from './outbox';
 import { PatchStream } from './stream';
 import { SyncStatus } from './sync-status';
@@ -41,6 +42,9 @@ export class SyncService {
    * radio coming back.
    */
   private readonly templates = inject(TemplateService);
+
+  /** The focus weeks: fetched like the templates, and also when the app is shown again (ADR-0023). */
+  private readonly focus = inject(FocusService);
 
   /** Bumped whenever sync changed the local store. #57's overview reacts to this and re-reads. */
   readonly revision = this.status.revision;
@@ -111,6 +115,7 @@ export class SyncService {
     this.stream.nudge();
     this.send();
     void this.templates.refresh();
+    void this.focus.refresh();
   });
 
   /**
@@ -158,11 +163,21 @@ export class SyncService {
           signal: listeners.signal,
         });
       }
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (document.visibilityState === 'visible') {
+            void this.focus.refresh();
+          }
+        },
+        { signal: listeners.signal },
+      );
     }
 
     this.stream.start();
     this.send();
     void this.templates.refresh();
+    void this.focus.refresh();
   }
 
   /**
