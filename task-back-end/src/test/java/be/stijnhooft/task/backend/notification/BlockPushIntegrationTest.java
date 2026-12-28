@@ -129,6 +129,20 @@ class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(pushes()).isOne();
     }
 
+    /// The server started with its clock hours ahead, and the clock was corrected after that.
+    @Test
+    void aClockThatIsCorrectedByHoursDoesNotSilenceTheNextBlocks() {
+        aBlockAt("18:00");
+        var service = startedAt("23:41:00");
+
+        runAt(service, "17:58:00");
+        runAt(service, "17:59:00");
+        assertThat(pushes()).isZero();
+
+        runAt(service, "18:00:00");
+        assertThat(pushes()).isOne();
+    }
+
     /// The process was frozen, as on a computer that slept.
     @Test
     void aRunThatIsMuchTooLateSendsNothing() {

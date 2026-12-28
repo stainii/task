@@ -40,8 +40,12 @@ public class BlockPushService {
 
     public synchronized void pushWhatStartsNow() {
         var now = clock.instant();
-        // Also when the clock was set back. Going back with it would send the same start again.
         if (!now.isAfter(previousRun)) {
+            // The clock was set back. After a small step, going back with it would send the same start again. A
+            // large step means that the clock was wrong, for example after a reboot, and counts as a restart.
+            if (previousRun.isAfter(now.plus(MAX_LOOK_BACK))) {
+                previousRun = now;
+            }
             return;
         }
         var earliest = now.minus(MAX_LOOK_BACK);
