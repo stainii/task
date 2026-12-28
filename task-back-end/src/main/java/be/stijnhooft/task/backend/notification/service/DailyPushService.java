@@ -36,6 +36,7 @@ public class DailyPushService {
     private static final Duration TIME_TO_LIVE = Duration.ofHours(4);
 
     private final DueTasks dueTasks;
+    private final PushSubscriptionService subscriptions;
     private final PushSender pushSender;
     private final Clock clock;
 
@@ -50,7 +51,7 @@ public class DailyPushService {
             return;
         }
 
-        pushSender.tellEveryDevice(digest.get().asServiceWorkerPayload(), TIME_TO_LIVE,
+        pushSender.tell(subscriptions.all(), digest.get().asServiceWorkerPayload(), TIME_TO_LIVE,
                 "%s task(s) due on %s".formatted(digest.get().body(), today));
     }
 }

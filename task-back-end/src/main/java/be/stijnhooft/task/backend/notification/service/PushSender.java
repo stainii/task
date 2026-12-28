@@ -11,16 +11,17 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
-/// Sends one message to every registered device.
+/// Sends one message to a number of devices.
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PushSender {
 
-    /// Three strings out of a record, the same way `MapToJsonConverter` does it: a mapper with no
-    /// configuration to inherit and nothing to inject.
+    /// The same way `MapToJsonConverter` does it: a mapper with no configuration to inherit and nothing to
+    /// inject.
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
     private final PushSubscriptionService subscriptions;
@@ -29,8 +30,8 @@ public class PushSender {
     /// @param payload    in the shape `ngsw-worker.js` reads, or no device shows it
     /// @param timeToLive how long the push service keeps the message for a device that is off
     /// @param subject    what the message is about, for the log
-    public void tellEveryDevice(Map<String, Object> payload, Duration timeToLive, String subject) {
-        var devices = subscriptions.all();
+    public void tell(List<PushSubscription> devices, Map<String, Object> payload, Duration timeToLive,
+                     String subject) {
         if (devices.isEmpty()) {
             return;
         }

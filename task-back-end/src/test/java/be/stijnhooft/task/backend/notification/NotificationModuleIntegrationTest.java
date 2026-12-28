@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// `notification` bootstrapping alone, which is the point of a module test: it needs `task` only
 /// through `DueTasks` and `focus` only through `StartingBlocks`, and the mocks are what proves that
 /// ([ADR-0003](../../../../../../../../docs/adr/0003-two-modules-with-package-visibility-as-the-boundary.md)'s
-/// dependency runs one way, `notification → task`).
+/// dependencies run one way, from `notification` to `task` and `focus`).
 ///
 /// Per `docs/quality-bar.md` §5 every assertion here is about a subscription this class created,
 /// identified by an endpoint carrying its own UUID — the suite shares one Postgres and cleans

@@ -2,11 +2,13 @@ package be.stijnhooft.task.backend.notification.service;
 
 import be.stijnhooft.task.backend.focus.StartingBlocks;
 import be.stijnhooft.task.backend.notification.domain.BlockStart;
+import be.stijnhooft.task.backend.notification.domain.PushSubscription;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 /// One push at the start of every open focus block
 /// ([ADR-0012](../../../../../../../../../../docs/adr/0012-one-push-at-0730-derived-not-stored.md)).
@@ -18,16 +20,19 @@ import java.time.Instant;
 public class BlockPushService {
 
     /// A run can be late, for example when the database did not answer. After this, a start is old news.
-    private static final Duration LATEST = Duration.ofMinutes(5);
+    private static final Duration MAX_LOOK_BACK = Duration.ofMinutes(5);
 
     private final StartingBlocks startingBlocks;
+    private final PushSubscriptionService subscriptions;
     private final PushSender pushSender;
     private final Clock clock;
 
     private Instant previousRun;
 
-    public BlockPushService(StartingBlocks startingBlocks, PushSender pushSender, Clock clock) {
+    public BlockPushService(StartingBlocks startingBlocks, PushSubscriptionService subscriptions,
+                            PushSender pushSender, Clock clock) {
         this.startingBlocks = startingBlocks;
+        this.subscriptions = subscriptions;
         this.pushSender = pushSender;
         this.clock = clock;
         this.previousRun = clock.instant();
@@ -39,16 +44,17 @@ public class BlockPushService {
         if (!now.isAfter(previousRun)) {
             return;
         }
-        var earliest = now.minus(LATEST);
+        var earliest = now.minus(MAX_LOOK_BACK);
         var after = previousRun.isAfter(earliest) ? previousRun : earliest;
         var starting = startingBlocks.openBlocksStartingIn(after, now);
-        // After the question and before the first push. A failed question is asked again by the next run, and a
-        // failed push is not sent twice.
+        var devices = starting.isEmpty() ? List.<PushSubscription>of() : subscriptions.all();
+        // After both questions and before the first push. When a question fails, the next run asks it again. When
+        // a push fails, no run sends it again.
         previousRun = now;
 
         for (var block : starting) {
             // A phone that was off should not hear about a block that is over.
-            pushSender.tellEveryDevice(BlockStart.payloadFor(block), Duration.ofMinutes(block.minutes()),
+            pushSender.tell(devices, BlockStart.payloadFor(block), Duration.ofMinutes(block.minutes()),
                     "a block of %s that starts".formatted(block.topic()));
         }
     }

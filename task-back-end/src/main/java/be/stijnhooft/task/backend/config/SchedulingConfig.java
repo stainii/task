@@ -25,12 +25,11 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 ///   `@Scheduled` annotation could resolve one by type, and the SSE pool is not somewhere an hourly
 ///   sweep belongs.
 ///
-/// Each module still owns its own *when*: `DueCheckSchedule` and `DailyPushSchedule` are unchanged
-/// in every other respect, and neither knows this class exists.
+/// Each module still owns its own *when*, and no schedule knows this class exists.
 ///
 /// Four threads, one for each schedule: the hourly due check, the hourly focus planning, the 07:30 push
-/// and the push at the start of a focus block can coincide — 07:30 is inside the hour a tick may run in —
-/// and a push waiting on another job would arrive at whatever time that job finished.
+/// and the push at the start of a focus block. They can run at the same time. A push that waits for
+/// another job would arrive when that job finishes.
 @Configuration
 @EnableScheduling
 public class SchedulingConfig implements SchedulingConfigurer {

@@ -52,7 +52,7 @@ public class StartingBlocksService implements StartingBlocks {
     /// Compares instants and not local times. So a block in the hour of a clock change starts once, also when
     /// that hour does not exist or happens twice.
     private boolean startsIn(Instant after, Instant upTo, FocusBlock block, List<FocusChange> changes) {
-        return block.asksForAttentionAt(BlockOutcome.after(changes))
+        return block.startOrReminder(BlockOutcome.after(changes))
                 .map(start -> start.atZone(clock.getZone()).toInstant())
                 .filter(start -> start.isAfter(after) && !start.isAfter(upTo))
                 .isPresent();

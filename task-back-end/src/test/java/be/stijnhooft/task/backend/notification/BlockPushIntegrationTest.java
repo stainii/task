@@ -14,10 +14,13 @@ import be.stijnhooft.task.backend.notification.domain.PushSubscription;
 import be.stijnhooft.task.backend.notification.repository.PushSubscriptionRepository;
 import be.stijnhooft.task.backend.notification.service.BlockPushService;
 import be.stijnhooft.task.backend.notification.service.PushSender;
+import be.stijnhooft.task.backend.notification.service.PushSubscriptionService;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -29,11 +32,17 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /// From a block in the database to what a push service receives, with a clock the test moves.
 ///
-/// Every test gives its block a length of its own. The length is the `TTL` of the push, so it says which block a
-/// push is for: the text itself is encrypted, and the database holds blocks of other tests.
+/// The database also holds blocks of other tests, and the text of a push is encrypted. So every test gives its
+/// block a length of its own. The `TTL` of a push is that length, which tells whose push it is.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
 
@@ -42,6 +51,9 @@ class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
 
     @Autowired
     private StartingBlocks startingBlocks;
+
+    @Autowired
+    private PushSubscriptionService subscriptionService;
 
     @Autowired
     private PushSender pushSender;
@@ -159,6 +171,42 @@ class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(pushes()).isZero();
     }
 
+    /// The database gives no answer at 18:00: first about the blocks, and in the other case about the devices.
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aRunThatFailsBeforeItSendsIsMadeUpForByTheNext(boolean blocksFail) {
+        aBlockAt("18:00");
+        moveClockTo("17:59:30");
+        var noAnswer = new IllegalStateException("The database does not answer.");
+        var blocks = mock(StartingBlocks.class, delegatesTo(startingBlocks));
+        var devices = mock(PushSubscriptionService.class);
+        when(devices.all()).thenAnswer(_ -> subscriptionService.all());
+        if (blocksFail) {
+            doThrow(noAnswer).doAnswer(delegatesTo(startingBlocks)).when(blocks).openBlocksStartingIn(any(), any());
+        } else {
+            when(devices.all()).thenThrow(noAnswer).thenAnswer(_ -> subscriptionService.all());
+        }
+        var service = new BlockPushService(blocks, devices, pushSender, clock);
+
+        assertThatThrownBy(() -> runAt(service, "18:00:00")).isSameAs(noAnswer);
+        runAt(service, "18:01:00");
+        runAt(service, "18:02:00");
+
+        assertThat(pushes()).isOne();
+    }
+
+    @Test
+    void aPushThatFailsIsNotSentAgain() {
+        aBlockAt("18:00");
+        pushService.answerWith(503);
+        var service = startedAt("17:59:30");
+
+        runAt(service, "18:00:00");
+        runAt(service, "18:01:00");
+
+        assertThat(pushes()).isOne();
+    }
+
     private long pushes() {
         return pushService.received.stream()
                 .filter(push -> push.headers().get("Ttl").equals(String.valueOf(minutes * 60)))
@@ -167,7 +215,7 @@ class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
 
     private BlockPushService startedAt(String time) {
         moveClockTo(time);
-        return new BlockPushService(startingBlocks, pushSender, clock);
+        return new BlockPushService(startingBlocks, subscriptionService, pushSender, clock);
     }
 
     private void runAt(BlockPushService service, String time) {

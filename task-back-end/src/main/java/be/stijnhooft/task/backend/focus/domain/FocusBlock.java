@@ -31,9 +31,9 @@ public record FocusBlock(
                 || day.equals(today) && startTime != null && !startTime.isAfter(now.toLocalTime());
     }
 
-    /// When this block asks for attention: at its new time when it was moved, else at its start or reminder time.
+    /// The new time of a block that was moved, else its start time or its reminder time.
     /// Empty when it has no time, or when it is no longer open.
-    public Optional<LocalDateTime> asksForAttentionAt(BlockOutcome outcome) {
+    public Optional<LocalDateTime> startOrReminder(BlockOutcome outcome) {
         if (outcome.status() != BlockStatus.OPEN) {
             return Optional.empty();
         }
