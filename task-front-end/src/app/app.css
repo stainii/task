@@ -111,6 +111,13 @@
   border-bottom-color: var(--app-accent);
 }
 
+/* Four tabs fit a phone of 340px, also in a wide font (ADR-0014). */
+@media (max-width: 400px) {
+  .tabs a {
+    padding-inline: 8px;
+  }
+}
+
 main {
   padding: 16px;
 }
