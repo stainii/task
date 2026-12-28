@@ -1,0 +1,21 @@
+{
+  "rule": "A move sets the day and the time, and leaves the status alone.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-15",
+      "start": "20:30",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "OPEN",
+    "reason": null,
+    "day": "2026-05-15",
+    "start": "20:30"
+  }
+}

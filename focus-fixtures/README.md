@@ -12,16 +12,44 @@ fixture.**
 ```jsonc
 {
   "rule": "the one sentence this fixture exists to pin",
-  "changes": [ { "id": "…", "blockId": "…", "dateTime": "…Z", "status": "DONE", "voids": null } ],
-  "expected": { "status": "OPEN" }
+  "changes": [
+    {
+      "id": "…", "blockId": "…", "dateTime": "…Z",
+      "status": "NOT_DONE", "reason": "FAMILY",
+      "day": null, "start": null,
+      "voids": null
+    }
+  ],
+  "expected": { "status": "NOT_DONE", "reason": "FAMILY", "day": null, "start": null }
 }
 ```
 
 - `changes` are all for one block, in the order they arrive. Both suites also apply them reversed and
   rotated, and expect the same answer.
-- A change sets the `status`, or it `voids` another change. Never both.
+- A change sets the `status`, or the `day` and `start`, or both. Or it `voids` another change, and then
+  it sets nothing. A `reason` needs the status `NOT_DONE`.
+- An expected `day` and `start` of null mean that the block is where it was planned.
+
+## Where a block may move
+
+The files in `moves/` pin the bounds of a move: its own week, and not past midnight. The client offers and
+accepts no move outside them, and the server refuses one.
+
+```jsonc
+{
+  "rule": "the one sentence this fixture exists to pin",
+  "block": { "day": "2026-05-13", "minutes": 45 },
+  "to": { "day": "2026-05-14", "start": "23:15" },
+  "allowed": true
+}
+```
+
+That the moment has not passed is a rule of the client alone, so no fixture holds it.
+
+## Running them
 
 Adding a file adds a test on both sides. Both suites fail when they find no files.
 
-- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`
-- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`
+- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, and `MoveFixtureTest.java` for `moves/`
+- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`, and
+  `free-moments.fixtures.spec.ts` for `moves/`

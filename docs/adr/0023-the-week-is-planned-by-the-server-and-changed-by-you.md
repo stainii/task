@@ -94,6 +94,7 @@ The rules for applying changes are ADR-0004's, and there are no others:
 
 - Sort by the client's `dateTime`. The last writer wins per field. Equal times fall back on the id.
 - A change may set the status, the reason, or the day and time.
+- The reason belongs to the status it came with. A newer status replaces both.
 - Undo is a change that voids another. The voided change no longer counts.
 - A change id that is already stored is a no-op.
 
@@ -132,6 +133,22 @@ out of its week is refused, so a bad week does not become next week's debt.
 
 Free moments are computed by the client only, from the week it holds. The server does not check that
 a moment is free: the user may choose to overlap.
+
+*Added by [#108](https://github.com/stainii/task/issues/108):*
+
+- An allowed moment has a weekday and a time. It may name one topic and a maximum duration, and it may
+  say that it costs free time.
+- A moment is free when no other block and no fixed hour is there. A block that is *not done* takes no
+  time. An allowed moment may say that it lies **during fixed hours**, such as sport in a lunch break.
+  Then fixed hours do not make it taken. Without that mark, a moment inside working hours would never be
+  offered.
+- The offer is simply the earliest free moment, also when it costs free time. The offer says so.
+- A `LAPSE` topic gets no proposals at all, before or after its block is missed. The user can still pick a
+  day and a time.
+- Moving a block that is *not done* opens it again, in the same change. One undo takes back both.
+- A block with only a label takes no moment, because it has no hour.
+- The server refuses a move past midnight, as it refuses a move to another week. The client also refuses a
+  moment that has passed. The server does not, because an offline change may arrive late.
 
 ### Reading: the week as a whole, and no second stream
 

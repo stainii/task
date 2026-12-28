@@ -100,4 +100,16 @@ describe('UndoToast', () => {
     expect(page.querySelector('.change-day')).toBeNull();
     expect(page.textContent).toContain('change day ▾');
   });
+
+  it('shows a next step beside Undo, only when there is one', () => {
+    const page = render('Not done — Piano');
+    expect(page.querySelector('.offer')).toBeNull();
+    let taken = 0;
+
+    fixture.componentRef.setInput('offer', { label: 'Move there', take: () => taken++ });
+    fixture.detectChanges();
+    button(page, 'Move there').click();
+
+    expect(taken).toBe(1);
+  });
 });

@@ -16,6 +16,7 @@ import { BuildSkew } from './pwa/build-skew';
 import { LocalStore } from './store/local-store';
 import { SyncStatus } from './sync/sync-status';
 import { Notices } from './ui/notices';
+import { BlockSheets } from './ui/block-sheets';
 import { Confirms } from './ui/confirms';
 import { Overlays } from './ui/overlays';
 import { Toasts } from './ui/toasts';
@@ -196,6 +197,20 @@ describe('App', () => {
 
       await expect(answered).resolves.toBeNull();
       expect(shell.querySelector('app-date-confirm')).toBeNull();
+    });
+
+    it('paints the one block sheet outside the appbar, and closes it when the screen moves', async () => {
+      const shell = await navigate('/focus');
+      const sheets = TestBed.inject(BlockSheets);
+      sheets.open('a-block');
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(shell.querySelectorAll('app-block-sheet')).toHaveLength(1);
+      expect(shell.querySelector('header.appbar app-block-sheet')).toBeNull();
+
+      await TestBed.inject(Router).navigateByUrl('/templates');
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(shell.querySelector('app-block-sheet')).toBeNull();
     });
 
     it('owns the only document-level Escape there is, and gives it to the topmost overlay', async () => {

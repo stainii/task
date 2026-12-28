@@ -1,0 +1,41 @@
+{
+  "rule": "The last writer wins per field: a later move does not touch the status, and a later status does not touch the move.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-15",
+      "start": "20:30",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:00Z",
+      "status": "DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000003",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T20:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-16",
+      "start": "10:00",
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "DONE",
+    "reason": null,
+    "day": "2026-05-16",
+    "start": "10:00"
+  }
+}

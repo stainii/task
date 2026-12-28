@@ -6,6 +6,9 @@
       "blockId": "11111111-0000-0000-0000-000000000001",
       "dateTime": "2026-05-13T18:00:00Z",
       "status": "DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
       "voids": null
     },
     {
@@ -13,10 +16,16 @@
       "blockId": "11111111-0000-0000-0000-000000000001",
       "dateTime": "2026-05-13T18:00:05Z",
       "status": null,
+      "reason": null,
+      "day": null,
+      "start": null,
       "voids": "aaaaaaaa-0000-0000-0000-000000000009"
     }
   ],
   "expected": {
-    "status": "DONE"
+    "status": "DONE",
+    "reason": null,
+    "day": null,
+    "start": null
   }
 }

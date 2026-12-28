@@ -1,5 +1,5 @@
 import { FocusChange, QueuedFocusChange } from './focus-changes';
-import { FixedHours, FocusBlock, FocusWeeks, Topic } from './focus';
+import { AllowedMoment, FixedHours, FocusBlock, FocusWeeks, Topic } from './focus';
 
 /** Builders for tests. Imported only by `*.spec.ts`. */
 
@@ -51,12 +51,27 @@ export function someFixedHours(overrides: Partial<FixedHours> = {}): FixedHours 
   };
 }
 
+/** Friday at 20:30, for every topic and any length. */
+export function anAllowedMoment(overrides: Partial<AllowedMoment> = {}): AllowedMoment {
+  return {
+    id: `moment-${++minted}`,
+    weekday: 'FRIDAY',
+    start: '20:30',
+    topicId: null,
+    maxMinutes: null,
+    costsFreeTime: false,
+    duringFixedHours: false,
+    ...overrides,
+  };
+}
+
 /** The weeks of 11 and 18 May 2026. */
 export function someWeeks(overrides: Partial<FocusWeeks> = {}): FocusWeeks {
   return {
     monday: '2026-05-11',
     topics: [],
     fixedHours: [],
+    allowedMoments: [],
     blocks: [],
     changes: [],
     ...overrides,
@@ -70,6 +85,9 @@ export function aChange(overrides: Partial<FocusChange> = {}): FocusChange {
     blockId: 'block',
     dateTime: '2026-05-13T18:30:00+02:00',
     status: 'DONE',
+    reason: null,
+    day: null,
+    start: null,
     voids: null,
     ...overrides,
   };

@@ -211,8 +211,8 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
 - **Focus changes** ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)) —
   `POST /api/focus-changes` is the only way a client changes **a focus block**. The changes wait in a
   second queue, beside the outbox, so neither holds up the other. There is no stream. The client
-  fetches this week and next week as a whole, every minute while Focus or Week is on screen. A block's status is
-  computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
+  fetches this week and next week as a whole, every minute while Focus or Week is on screen. A block's status,
+  day and time are computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),
   [ADR-0017](adr/0017-a-calendar-template-fires-for-its-latest-unclosed-date.md)) — one hourly
@@ -344,7 +344,7 @@ list. Delete the list afterwards.
 ### Loading the base week
 
 A one-off command in the back-end image ([#105](https://github.com/stainii/task/issues/105)). It fills
-the Focus screen with the first topics, blocks and fixed hours. **The file stays outside this
+the Focus screen with the first topics, blocks, fixed hours and allowed moments. **The file stays outside this
 repository**: it says when someone is not at home. On the box, from `/home/stijn/task`:
 
 ```bash
@@ -353,9 +353,12 @@ deploy/load-base-week.sh /home/stijn/base-week.json    # backs up, loads, and pl
 
 [`task-back-end/base-week.example.json`](../task-back-end/base-week.example.json) shows the shape. The
 order of the topics is their priority, highest first. A block has a `start`, or a `label` with an
-optional `reminder`.
+optional `reminder`. An allowed moment is where a block may move to. Its `topic`, `maxMinutes`,
+`costsFreeTime` and `duringFixedHours` are optional.
 
-**It loads once.** When a topic exists it refuses, and the first week stays as it is. A file with a
+**It loads once.** When a topic exists it refuses, and the first week stays as it is. So a week that was
+loaded before [#108](https://github.com/stainii/task/issues/108) has no allowed moments. The app then proposes
+none, until [#109](https://github.com/stainii/task/issues/109) lets you add them in the app. A file with a
 mistake is refused whole, and the message names the place in the file. Delete the file from the box
 afterwards.
 

@@ -48,6 +48,7 @@
         class="block"
         [class.running]="running"
         [class.done]="entry.status === 'DONE'"
+        [class.not-done]="entry.status === 'NOT_DONE'"
         [style.--topic]="colour(entry.topic)"
       >
         <div class="what">
@@ -55,7 +56,11 @@
             <span class="time">{{ entry.block.start }}</span>
           }
           <div class="name">
-            <h3>{{ entry.topic.name }}</h3>
+            <h3>
+              <button type="button" class="open" aria-haspopup="dialog" (click)="open(entry)">
+                {{ entry.topic.name }}
+              </button>
+            </h3>
             <p class="when">
               @if (entry.block.label) {
                 {{ entry.block.label }} ·
@@ -64,10 +69,15 @@
               @if (tasksDone(entry); as tasksDone) {
                 · {{ tasksDone }}
               }
+              @for (note of notes(entry); track note) {
+                · {{ note }}
+              }
             </p>
           </div>
           @if (entry.status === 'DONE') {
             <span class="ticked"><app-glyph name="complete" />Done</span>
+          } @else if (entry.status === 'NOT_DONE') {
+            <span class="skipped">Not done</span>
           } @else {
             <button
               type="button"

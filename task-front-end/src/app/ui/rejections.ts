@@ -1,5 +1,5 @@
 import { today } from '../domain/dates';
-import { RefusedFocusChange } from '../domain/focus-changes';
+import { FocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
 import { dateLabel } from './wording';
@@ -83,13 +83,31 @@ export function focusChangeRows(
   return refused.map(({ change, topic, day, status }) => ({
     id: change.id,
     name: `${topic}, ${dateLabel(day, today(now))}`,
-    act: change.voids === null ? 'marked done' : 'undone',
+    act: focusAct(change),
     when: whenOf(change.dateTime, now),
     why:
       status === 404
         ? 'The server no longer has this block. It was probably removed on another device.'
         : 'The server refused it, so the block is as it was before.',
   }));
+}
+
+/** A move that also opened the block is a move. */
+function focusAct(change: FocusChange): string {
+  if (change.voids !== null) {
+    return 'undone';
+  }
+  if (change.day !== null) {
+    return 'moved';
+  }
+  switch (change.status) {
+    case 'NOT_DONE':
+      return 'marked not done';
+    case 'OPEN':
+      return 'opened again';
+    default:
+      return 'marked done';
+  }
 }
 
 /**

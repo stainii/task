@@ -36,18 +36,20 @@
                     [class]="item.state.toLowerCase()"
                     [class.label]="item.block.start === null"
                   >
-                    @switch (item.state) {
-                      @case ('PLANNED') {
-                        <span aria-hidden="true">{{ timeOrLabel(item.block) }}</span>
+                    <button type="button" aria-haspopup="dialog" (click)="open(item)">
+                      @switch (item.state) {
+                        @case ('PLANNED') {
+                          <span aria-hidden="true">{{ timeOrLabel(item.block) }}</span>
+                        }
+                        @case ('DONE') {
+                          <app-glyph name="complete" />
+                        }
+                        @default {
+                          <span aria-hidden="true">–</span>
+                        }
                       }
-                      @case ('DONE') {
-                        <app-glyph name="complete" />
-                      }
-                      @case ('MISSED') {
-                        <span aria-hidden="true">–</span>
-                      }
-                    }
-                    <span class="visually-hidden">{{ spoken(item) }}</span>
+                      <span class="visually-hidden">{{ spoken(item) }}</span>
+                    </button>
                   </li>
                 }
               </ul>
@@ -91,10 +93,12 @@
               [class]="item.state.toLowerCase()"
               [style.--topic]="colour(item.topic)"
             >
-              {{ item.topic.name
-              }}<span class="visually-hidden"
-                >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
-              >
+              <button type="button" aria-haspopup="dialog" (click)="open(item)">
+                {{ item.topic.name
+                }}<span class="visually-hidden"
+                  >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
+                >
+              </button>
             </li>
           }
         </ul>
@@ -119,10 +123,12 @@
                 [style.left.%]="(item.lane / item.lanes) * 100"
                 [style.width.%]="100 / item.lanes"
               >
-                {{ item.topic.name
-                }}<span class="visually-hidden"
-                  >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
-                >
+                <button type="button" aria-haspopup="dialog" (click)="open(item)">
+                  {{ item.topic.name
+                  }}<span class="visually-hidden"
+                    >: {{ spoken(item) }}, {{ duration(item.block.minutes) }}</span
+                  >
+                </button>
               </li>
             }
           }

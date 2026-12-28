@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /// Plain SQL and not a `CrudRepository`, because a planned block is only ever added or read, and
@@ -28,11 +29,11 @@ public class FocusBlockRepository {
                 .toList();
     }
 
-    public boolean existsById(UUID id) {
-        return jdbcClient.sql("SELECT count(*) FROM focus_block WHERE id = :id")
+    public Optional<FocusBlock> findById(UUID id) {
+        return jdbcClient.sql("SELECT * FROM focus_block WHERE id = :id")
                 .param("id", id)
-                .query(Long.class)
-                .single() > 0;
+                .query(FocusBlock.class)
+                .optional();
     }
 
     /// Adds the block, unless it was planned before.

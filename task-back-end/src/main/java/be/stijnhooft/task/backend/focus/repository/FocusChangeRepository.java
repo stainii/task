@@ -2,6 +2,7 @@ package be.stijnhooft.task.backend.focus.repository;
 
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
 import be.stijnhooft.task.backend.focus.domain.FocusChange;
+import be.stijnhooft.task.backend.focus.domain.NotDoneReason;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -9,6 +10,8 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -34,16 +37,18 @@ public class FocusChangeRepository {
 
     /// Adds the change, unless it is there already.
     public void addIfNew(FocusChange change) {
-        var status = change.status();
         jdbcClient.sql("""
-                        INSERT INTO focus_change (id, block_id, date_time, status, voids)
-                        VALUES (:id, :blockId, :dateTime, :status, :voids)
+                        INSERT INTO focus_change (id, block_id, date_time, status, reason, day, start_time, voids)
+                        VALUES (:id, :blockId, :dateTime, :status, :reason, :day, :start, :voids)
                         ON CONFLICT (id) DO NOTHING""")
                 .param("id", change.id())
                 .param("blockId", change.blockId())
                 // The driver takes no Instant.
                 .param("dateTime", change.dateTime().atOffset(ZoneOffset.UTC))
-                .param("status", status == null ? null : status.name())
+                .param("status", nameOf(change.status()))
+                .param("reason", nameOf(change.reason()))
+                .param("day", change.day())
+                .param("start", change.start())
                 .param("voids", change.voids())
                 .update();
     }
@@ -53,11 +58,18 @@ public class FocusChangeRepository {
                 row.getObject("id", UUID.class),
                 row.getObject("block_id", UUID.class),
                 row.getObject("date_time", OffsetDateTime.class).toInstant(),
-                toStatus(row.getString("status")),
+                toEnum(BlockStatus.class, row.getString("status")),
+                toEnum(NotDoneReason.class, row.getString("reason")),
+                row.getObject("day", LocalDate.class),
+                row.getObject("start_time", LocalTime.class),
                 row.getObject("voids", UUID.class));
     }
 
-    private static @Nullable BlockStatus toStatus(@Nullable String name) {
-        return name == null ? null : BlockStatus.valueOf(name);
+    private static @Nullable String nameOf(@Nullable Enum<?> value) {
+        return value == null ? null : value.name();
+    }
+
+    private static <E extends Enum<E>> @Nullable E toEnum(Class<E> type, @Nullable String name) {
+        return name == null ? null : Enum.valueOf(type, name);
     }
 }

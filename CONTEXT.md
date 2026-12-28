@@ -551,7 +551,7 @@ Resolved in [#104](https://github.com/stainii/task/issues/104),
 ### Base week
 
 **The week as you mean it to be**, which repeats until you change it. It holds the block definitions,
-the **fixed hours**, and the moments a block may move to. Editing it changes blocks that are still to
+the **fixed hours**, and the **allowed moments** a block may move to. Editing it changes blocks that are still to
 come, never past ones.
 
 Resolved in [#104](https://github.com/stainii/task/issues/104),
@@ -565,12 +565,25 @@ nothing to tick off.
 Resolved in [#104](https://github.com/stainii/task/issues/104),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
+### Allowed moment
+
+**A weekday and a time in the base week that a block may move to.** It may be for one topic only, have a
+maximum duration, cost free time, or lie during fixed hours on purpose.
+
+It is a **free moment** for a block when it is still to come in the week of that block, and no other block
+or fixed hour is there. The app proposes free moments and no others. You can also pick any day and time
+that is left of the week.
+
+Resolved in [#108](https://github.com/stainii/task/issues/108),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
 ### Focus block
 
 **One dated piece of time for one topic.** The server plans it from the base week. It has a duration,
 and either a start time or a label such as "Saturday afternoon".
 
-A block is *open*, *done*, *not done* or *replaced*. *Not done* may carry a reason. *Replaced* means
+A block is *open*, *done*, *not done* or *replaced*. *Not done* may carry a reason: family, something else,
+or not in the mood. *Replaced* means
 that another block counted for it, and it counts as done in the week. An open block is **missed** once
 its day is over; that is computed and never stored.
 

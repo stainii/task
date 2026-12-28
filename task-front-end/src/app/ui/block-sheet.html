@@ -1,0 +1,92 @@
+<button type="button" class="scrim" aria-label="Close" (click)="close()"></button>
+
+@if (target() !== undefined) {
+  <section
+    class="sheet"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="block-sheet-title"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+  >
+    @if (target(); as target) {
+      <h2 id="block-sheet-title">{{ target.topic.name }}</h2>
+      <p class="when">
+        {{ when() }}
+        @if (state(); as state) {
+          <span class="state">{{ state }}</span>
+        }
+      </p>
+
+      @if (target.status === 'OPEN') {
+        <button type="button" class="primary" (click)="finish(target)">Done</button>
+      } @else {
+        <button type="button" (click)="reopen(target)">Open again</button>
+      }
+
+      @if (target.status !== 'DONE' && days().length > 0) {
+        <h3>Move to</h3>
+        @if (noOffer(); as words) {
+          <p class="note">{{ words }}</p>
+        }
+        @if (free().length > 0) {
+          <ul class="moments">
+            @for (moment of free(); track moment.day + moment.start) {
+              <li>
+                <button
+                  type="button"
+                  [class.first]="$first && needsNewMoment()"
+                  (click)="move(target, moment)"
+                >
+                  <span>{{ label(moment) }}</span>
+                  @if ($first && needsNewMoment()) {
+                    <span class="hint">first free moment</span>
+                  }
+                  @if (moment.costsFreeTime) {
+                    <span class="hint">costs free time</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <p class="note" id="block-sheet-pick">Or pick a day and time:</p>
+        <div class="pick" role="group" aria-labelledby="block-sheet-pick">
+          <select aria-label="Day" [value]="day()" (change)="day.set(valueOf($event))">
+            @for (option of days(); track option.day) {
+              <option [value]="option.day" [selected]="option.day === day()">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <input
+            type="time"
+            aria-label="Time"
+            [value]="start()"
+            (input)="start.set(valueOf($event))"
+          />
+          <button type="button" (click)="moveToPick(target)">Move</button>
+        </div>
+        @if (refused(); as words) {
+          <p class="refused" role="alert">{{ words }}</p>
+        }
+      }
+
+      @if (target.status === 'OPEN') {
+        <h3>Not doing this</h3>
+        <div class="reasons">
+          @for (reason of reasons; track reason[0]) {
+            <button type="button" (click)="skip(target, reason[0])">{{ reason[1] }}</button>
+          }
+          <button type="button" (click)="skip(target, null)">No reason</button>
+        </div>
+      }
+    } @else {
+      <h2 id="block-sheet-title">This block is gone</h2>
+      <p class="note">It was probably removed on another device.</p>
+    }
+
+    <button type="button" class="close" (click)="close()">Close</button>
+  </section>
+}

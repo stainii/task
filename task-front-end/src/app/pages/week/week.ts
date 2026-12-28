@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FocusBlock, FocusWeeks, Minute, Topic, weekOf } from '../../domain/focus';
 import { BlockState, HOUR, hourSchedule, TopicRow, WeekBlock, weekRows } from '../../domain/week';
 import { LocalStore } from '../../store/local-store';
+import { BlockSheets } from '../../ui/block-sheets';
 import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
 import { Glyph } from '../../ui/glyph';
 import { durationLabel, weekdayName } from '../../ui/wording';
@@ -12,6 +13,7 @@ const PIXELS_PER_HOUR = 56;
 
 const STATE_WORDS: Record<BlockState, string> = {
   DONE: 'Done',
+  NOT_DONE: 'Not done',
   MISSED: 'Missed',
   PLANNED: 'Planned',
 };
@@ -31,6 +33,7 @@ const STATE_WORDS: Record<BlockState, string> = {
 })
 export class Week {
   private readonly store = inject(LocalStore);
+  private readonly sheets = inject(BlockSheets);
 
   /** Undefined until the store has answered, so the screen does not claim that nothing is planned. */
   private readonly weeks = signal<FocusWeeks | null | undefined>(undefined);
@@ -90,6 +93,10 @@ export class Week {
 
   protected toggleSchedule(): void {
     this.scheduleOpen.update((open) => !open);
+  }
+
+  protected open({ block }: WeekBlock): void {
+    this.sheets.open(block.id);
   }
 
   protected count(row: TopicRow): string {

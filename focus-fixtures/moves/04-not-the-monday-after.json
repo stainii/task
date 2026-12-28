@@ -1,0 +1,12 @@
+{
+  "rule": "A block never moves to the week after, also from a Sunday.",
+  "block": {
+    "day": "2026-05-17",
+    "minutes": 60
+  },
+  "to": {
+    "day": "2026-05-18",
+    "start": "09:00"
+  },
+  "allowed": false
+}

@@ -22,6 +22,7 @@ import { AuthService } from '../../sync/auth';
 import { SyncApi } from '../../sync/sync-api';
 import { SyncService } from '../../sync/sync';
 import { flush, radio } from '../../testing';
+import { BlockSheets } from '../../ui/block-sheets';
 import { Toast, Toasts } from '../../ui/toasts';
 import { Focus } from './focus';
 
@@ -346,6 +347,40 @@ describe('the Focus screen', () => {
       expect(texts('.block.running')).toEqual([]);
       expect((await TestBed.inject(LocalStore).task(scales.id))?.status).toBe('OPEN');
     });
+  });
+
+  it('opens the sheet of the block that was tapped', async () => {
+    const block = aBlock(piano);
+    await render(someWeeks({ topics, blocks: [aBlock(running, { start: '07:15' }), block] }));
+
+    element().querySelectorAll<HTMLButtonElement>('.block .open')[1].click();
+
+    expect(TestBed.inject(BlockSheets).showing()).toBe(block.id);
+  });
+
+  it('shows a moved block on its new day, and says what became of the others', async () => {
+    const moved = aBlockWithoutTime(piano, 'Monday morning', { day: '2026-05-11' });
+    const skipped = aBlock(running, { start: '07:15' });
+    const missed = aBlock(running, { day: '2026-05-12' });
+    await render(
+      someWeeks({
+        topics,
+        blocks: [moved, skipped, missed],
+        changes: [
+          aChange({ blockId: moved.id, status: null, day: '2026-05-13', start: '20:30' }),
+          aChange({ blockId: skipped.id, status: 'NOT_DONE', reason: 'NOT_IN_THE_MOOD' }),
+        ],
+      }),
+    );
+
+    expect(texts('.block')).toEqual([
+      '07:15 Running 1 h · not in the mood Not done',
+      '20:30 Piano 1 h · moved Done',
+    ]);
+    expect(texts('.counts li')).toEqual(['Piano 0 of 1', 'Running 0 of 2']);
+
+    await pick('Tue');
+    expect(texts('.block')).toEqual(['18:00 Running 1 h · missed Done']);
   });
 
   describe('ticking off a task in a block', () => {

@@ -2,6 +2,7 @@ package be.stijnhooft.task.backend.focus.service;
 
 import be.stijnhooft.task.backend.focus.domain.FocusChange;
 import be.stijnhooft.task.backend.focus.exception.FocusBlockNotFoundException;
+import be.stijnhooft.task.backend.focus.exception.InvalidFocusChangeException;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +23,12 @@ public class FocusChangeService {
     /// arrive on Monday.
     ///
     /// @throws FocusBlockNotFoundException when there is no such block
+    /// @throws InvalidFocusChangeException when it moves the block out of its week or past midnight
     @Transactional
     public void accept(FocusChange change) {
-        if (!blockRepository.existsById(change.blockId())) {
-            throw new FocusBlockNotFoundException(change.blockId());
-        }
+        blockRepository.findById(change.blockId())
+                .orElseThrow(() -> new FocusBlockNotFoundException(change.blockId()))
+                .checkMove(change);
         changeRepository.addIfNew(change);
     }
 }

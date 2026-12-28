@@ -12,7 +12,8 @@ schematic sweep would only churn formatting.**
 **Kept current with the code, on purpose.** A compliance snapshot that has quietly gone stale is
 this project's recurring shape — a gate that still reports success after it stopped describing
 anything — so a ticket that adds a component or an effect updates the counts below with it. Last
-moved by [#107](https://github.com/stainii/task/issues/107), which added `Week` and recounted: the
+moved by [#108](https://github.com/stainii/task/issues/108), which added `BlockSheet`. Before it,
+[#107](https://github.com/stainii/task/issues/107), which added `Week` and recounted: the
 row had missed `Focus`, and one store re-read. Before it,
 [#69](https://github.com/stainii/task/issues/69): one new effect, `SyncService`'s reaction
 to the radio coming back — and a recount, which found the row already read **8** against nine on
@@ -23,8 +24,8 @@ component and four new effects, against one effect deleted.
 
 ## What was checked
 
-Angular 22, zoneless (no `zone.js` dependency at all), **18 components** — 16 until
-[#105](https://github.com/stainii/task/issues/105) added `Focus` and #107 added `Week`, 13 until
+Angular 22, zoneless (no `zone.js` dependency at all), **19 components** — 16 until
+[#105](https://github.com/stainii/task/issues/105) added `Focus`, #107 `Week` and #108 `BlockSheet`, 13 until
 [#58](https://github.com/stainii/task/issues/58) added `ContextCards`, `RejectedChanges` and
 `QueuedIndicator`, and 12 until #67 added `CreateToast`. (The count read **13** until #63 recounted
 it and found 12 — this note's own warning, arriving on schedule, and #58 is the third time.)
@@ -32,10 +33,10 @@ it and found 12 — this note's own warning, arriving on schedule, and #58 is th
 | Guidance                                      | State                                                                    |
 | --------------------------------------------- | ------------------------------------------------------------------------ |
 | Standalone components                         | Zero `NgModule`; zero vestigial `standalone: true`                       |
-| Native control flow                           | 121 uses of `@if`/`@for`/`@switch`, including `@else if` on `/status`'s two push failures; zero `*ngIf`/`*ngFor`/`ngClass`/`ngStyle` |
+| Native control flow                           | 138 uses of `@if`/`@for`/`@switch`, including `@else if` on `/status`'s two push failures; zero `*ngIf`/`*ngFor`/`ngClass`/`ngStyle` |
 | `input()` / `output()`                        | Used throughout; zero `@Input`/`@Output`/`EventEmitter`                  |
 | `inject()`                                    | All DI; no constructor-parameter injection                               |
-| `ChangeDetectionStrategy.OnPush`              | All 18 components                                                        |
+| `ChangeDetectionStrategy.OnPush`              | All 19 components                                                        |
 | Signals for state                             | `computed`/`signal` throughout, plus `linkedSignal`, `resource`, `untracked`, `PendingTasks` |
 | Effects for side effects only                 | Exactly 11: navigation, five store re-reads, #67's three registrations, template authoring's load, and #69's radio |
 | `provideHttpClient` + functional interceptors | `src/app/app.config.ts`                                                  |

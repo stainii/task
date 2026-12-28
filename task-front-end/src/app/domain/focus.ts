@@ -1,6 +1,6 @@
 import { isDue, startedWork } from './bands';
 import { addDays, daysUntil, IsoDate, today as dayOf } from './dates';
-import { BlockStatus, FocusChange, statusAfter } from './focus-changes';
+import { BlockStatus, FocusChange, NotDoneReason, outcomeAfter } from './focus-changes';
 import { closedAt } from './fold';
 import { Task } from './task';
 
@@ -57,12 +57,27 @@ export interface FocusBlock {
   readonly reminder: string | null;
 }
 
+/** A moment of the base week that a block may move to. `freeMoments` says when it is free. */
+export interface AllowedMoment {
+  readonly id: string;
+  readonly weekday: Weekday;
+  readonly start: string;
+  /** The only topic it is for, or null when it is for every topic. */
+  readonly topicId: string | null;
+  /** The longest block that may go there, or null when any may. */
+  readonly maxMinutes: number | null;
+  readonly costsFreeTime: boolean;
+  /** Fixed hours do not make it taken, such as sport in a lunch break. */
+  readonly duringFixedHours: boolean;
+}
+
 export interface FocusWeeks {
   /** The first day of the two weeks below. */
   readonly monday: IsoDate;
   /** Highest priority first. */
   readonly topics: readonly Topic[];
   readonly fixedHours: readonly FixedHours[];
+  readonly allowedMoments: readonly AllowedMoment[];
   readonly blocks: readonly FocusBlock[];
   /** What was done to the blocks above, in no particular order. */
   readonly changes: readonly FocusChange[];
@@ -83,7 +98,7 @@ export function weekOf(day: IsoDate): readonly IsoDate[] {
 }
 
 /** 0 for Monday. The first of January 2024 was one. */
-function weekdayIndex(day: IsoDate): number {
+export function weekdayIndex(day: IsoDate): number {
   return ((daysUntil('2024-01-01', day) % 7) + 7) % 7;
 }
 
@@ -102,41 +117,60 @@ export function minuteAt(now: Date): Minute {
   return now.getHours() * 60 + now.getMinutes();
 }
 
+/** A block with its changes applied. */
+export interface BlockNow {
+  /** On the day and at the time it has now. A block that was moved has no label or reminder any more. */
+  readonly block: FocusBlock;
+  readonly topic: Topic;
+  readonly status: BlockStatus;
+  readonly reason: NotDoneReason | null;
+  readonly moved: boolean;
+  /** The changes that made it so, in no particular order. */
+  readonly changes: readonly FocusChange[];
+}
+
+/** Every block of these weeks as it is now. */
+export function blocksNow(weeks: FocusWeeks): readonly BlockNow[] {
+  const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
+  return weeks.blocks.flatMap((planned) => {
+    const topic = topics.get(planned.topicId);
+    if (topic === undefined) {
+      return [];
+    }
+    const changes = weeks.changes.filter((change) => change.blockId === planned.id);
+    const { status, reason, day, start } = outcomeAfter(changes);
+    const moved = day !== null && (day !== planned.day || start !== planned.start);
+    const block = moved ? { ...planned, day, start, label: null, reminder: null } : planned;
+    return [{ block, topic, status, reason, moved, changes }];
+  });
+}
+
+/** Whether it is still open while its day is over. Nothing stores this. */
+export function isMissed({ block, status }: BlockNow, today: IsoDate): boolean {
+  return status === 'OPEN' && block.day < today;
+}
+
 /** One line of a day: background, or a block with its topic. */
 export type DayEntry =
-  | { readonly kind: 'fixed'; readonly at: Minute; readonly hours: FixedHours }
-  | {
-      readonly kind: 'block';
-      readonly at: Minute;
-      readonly block: FocusBlock;
-      readonly topic: Topic;
-      readonly status: BlockStatus;
-    };
+  { readonly kind: 'fixed'; readonly at: Minute; readonly hours: FixedHours } | BlockEntry;
+
+export interface BlockEntry extends BlockNow {
+  readonly kind: 'block';
+  readonly at: Minute;
+}
 
 /** A day from morning to evening. */
 export function dayLine(weeks: FocusWeeks, day: IsoDate): readonly DayEntry[] {
   const weekday = WEEKDAYS[weekdayIndex(day)];
-  const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
-  const statusOf = statusesOf(weeks);
-
-  const entries: DayEntry[] = [];
-  for (const block of weeks.blocks) {
-    const topic = topics.get(block.topicId);
-    if (block.day === day && topic !== undefined) {
-      const status = statusOf(block);
-      entries.push({ kind: 'block', at: placeOf(block), block, topic, status });
-    }
-  }
+  const entries: DayEntry[] = blocksNow(weeks)
+    .filter(({ block }) => block.day === day)
+    .map((now) => ({ kind: 'block', at: placeOf(now.block), ...now }));
   for (const hours of weeks.fixedHours) {
     if (hours.weekday === weekday) {
       entries.push({ kind: 'fixed', at: minuteOf(hours.from), hours });
     }
   }
   return entries.sort((a, b) => a.at - b.at || tieBreak(a) - tieBreak(b));
-}
-
-function statusesOf(weeks: FocusWeeks): (block: FocusBlock) => BlockStatus {
-  return (block) => statusAfter(weeks.changes.filter((change) => change.blockId === block.id));
 }
 
 /** How many blocks of a topic are done, out of those planned. */
@@ -148,12 +182,11 @@ export interface TopicCount {
 
 /** The counts over these days, highest priority first. A topic without a block then has no count. */
 export function topicCounts(weeks: FocusWeeks, days: readonly IsoDate[]): readonly TopicCount[] {
-  const statusOf = statusesOf(weeks);
-  const blocks = weeks.blocks.filter((block) => days.includes(block.day));
+  const blocks = blocksNow(weeks).filter(({ block }) => days.includes(block.day));
   return weeks.topics
     .map((topic) => {
-      const own = blocks.filter((block) => block.topicId === topic.id);
-      const done = own.filter((block) => statusOf(block) === 'DONE').length;
+      const own = blocks.filter((now) => now.topic === topic);
+      const done = own.filter(({ status }) => status === 'DONE').length;
       return { topic, done, planned: own.length };
     })
     .filter((count) => count.planned > 0);

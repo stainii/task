@@ -118,31 +118,56 @@ ul {
   overflow-wrap: anywhere;
 }
 
+.block button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  hyphens: inherit;
+  overflow-wrap: inherit;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.block button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+
 .block.done {
   color: var(--app-bg);
   background: var(--topic);
 }
 
-.block.missed {
+.block.missed,
+.block.not_done {
   color: var(--app-muted);
   border-color: var(--app-muted);
   border-style: dashed;
 }
 
 .cell .block {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
   min-height: 36px;
-  padding: 2px 1px;
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
+.cell button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 1px;
+}
+
 /* Small enough that `Sunday` stays on one line at 340px. */
-.cell .label {
+.cell .label button {
   padding-inline: 0;
   font-size: 11px;
 }
@@ -222,6 +247,17 @@ ul {
   border-radius: 4px;
 }
 
+.schedule .block {
+  padding: 0;
+}
+
+.schedule .block button {
+  display: block;
+  padding: 0 2px;
+  overflow: hidden;
+  vertical-align: top;
+}
+
 .schedule .hours li {
   position: absolute;
 }
@@ -259,8 +295,11 @@ ul {
     display: block;
   }
 
-  .cell .block {
+  .cell button {
     padding-inline: 4px;
+  }
+
+  .cell .block {
     font-size: 14px;
   }
 
@@ -269,7 +308,8 @@ ul {
     gap: 6px 5px;
   }
 
-  .schedule li {
+  .schedule li,
+  .schedule .block button {
     padding: 0 5px;
     font-size: 12px;
     line-height: 1;

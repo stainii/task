@@ -38,5 +38,11 @@
     { "weekday": "TUESDAY", "from": "09:00", "to": "17:30", "name": "Work" },
     { "weekday": "WEDNESDAY", "from": "10:00", "to": "12:30", "name": "Market" },
     { "weekday": "FRIDAY", "from": "09:00", "to": "17:30", "name": "Work" }
+  ],
+  "allowedMoments": [
+    { "weekday": "WEDNESDAY", "start": "11:30", "topic": "Running", "maxMinutes": 40, "duringFixedHours": true },
+    { "weekday": "THURSDAY", "start": "20:30", "costsFreeTime": true },
+    { "weekday": "SATURDAY", "start": "10:00" },
+    { "weekday": "SUNDAY", "start": "20:30", "costsFreeTime": true }
   ]
 }

@@ -15,6 +15,8 @@ import { filter, map } from 'rxjs';
 import { BuildSkew } from './pwa/build-skew';
 import { PushService } from './sync/push';
 import { SyncService } from './sync/sync';
+import { BlockSheet } from './ui/block-sheet';
+import { BlockSheets } from './ui/block-sheets';
 import { Confirms } from './ui/confirms';
 import { CreateToast } from './ui/create-toast';
 import { DateConfirm } from './ui/date-confirm';
@@ -54,6 +56,7 @@ type Destination = 'tasks' | 'focus' | 'week' | 'templates' | 'elsewhere';
     CreateToast,
     UndoToast,
     DateConfirm,
+    BlockSheet,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -70,6 +73,7 @@ export class App {
   private readonly push = inject(PushService);
   private readonly toasts = inject(Toasts);
   private readonly confirms = inject(Confirms);
+  private readonly blockSheets = inject(BlockSheets);
 
   /** Referenced from the host binding, so it is the template's to reach. */
   protected readonly overlays = inject(Overlays);
@@ -79,6 +83,9 @@ export class App {
 
   /** The question standing in the confirm, or nothing. */
   protected readonly asking = this.confirms.asking;
+
+  /** The block whose sheet is open, or nothing. */
+  protected readonly blockShowing = this.blockSheets.showing;
 
   /**
    * The corner's two views of its one slot, so the template branches on presence rather than on a
@@ -150,7 +157,10 @@ export class App {
      */
     effect(() => {
       this.url();
-      untracked(() => this.confirms.cancel());
+      untracked(() => {
+        this.confirms.cancel();
+        this.blockSheets.close();
+      });
     });
   }
 

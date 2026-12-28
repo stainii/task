@@ -3,14 +3,15 @@ import { expect, Locator, Page, Request, test } from '@playwright/test';
 import { drained, offline, openWitness, SYNCED } from './app';
 
 /**
- * **A block ticked off without a connection is done at once, and reaches the other device later.**
+ * **A block that is ticked off or moved without a connection changes at once, and reaches the other
+ * device later.**
  *
  * Focus changes have a queue of their own and no stream (ADR-0023). So this is the only place where
  * that queue, the real endpoint and the fetch of the other device meet. The rules of the queue, the undo
  * and the refusals are vitest's.
  *
- * The stack is shared and has one base week, so this test cannot make a block of its own. It takes the
- * first open block of the week, and opens it again at the end.
+ * The stack is shared and has one base week, so these tests cannot make a block of their own. Each
+ * takes the first open block of the week, and undoes its change at the end.
  */
 test('a block ticked off offline shows at once, and then on the other device', async ({
   browser,
@@ -53,6 +54,68 @@ test('a block ticked off offline shows at once, and then on the other device', a
     await openAgain(witness, fetched ?? sent, sent.postDataJSON() as Change);
   }
 });
+
+/**
+ * The same road for a move, because its day and time are fields that only a real server can refuse.
+ *
+ * It moves the first open block to 22:30 on Sunday, where the longest block of the example week still fits.
+ * So this test cannot pass on a Sunday after that time.
+ */
+test('a block moved offline shows on its new day at once, and then on the other device', async ({
+  browser,
+  page,
+  context,
+}) => {
+  await page.goto('/focus');
+  await pickDayWithOpenBlock(page);
+  await page
+    .locator('.block', { has: openBlocks(page) })
+    .first()
+    .getByRole('heading')
+    .click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+
+  const witness = await openWitness(browser);
+  let fetched: Request | null = null;
+  witness.on('request', (request) => {
+    if (request.url().endsWith('/api/focus-weeks')) {
+      fetched = request;
+    }
+  });
+  await witness.goto('/focus');
+  await pickDay(witness, SUNDAY);
+  await expect(movedBlocks(witness)).toHaveCount(0);
+
+  await context.setOffline(true);
+  await offline(page);
+  const days = sheet.getByRole('combobox', { name: 'Day' });
+  await days.selectOption({ index: (await days.locator('option').count()) - 1 });
+  await sheet.getByLabel('Time', { exact: true }).fill('22:30');
+  await sheet.getByRole('button', { name: 'Move', exact: true }).click();
+
+  await expect(sheet).toBeHidden();
+  await pickDay(page, SUNDAY);
+  await expect(movedBlocks(page)).toHaveCount(1);
+  await expect(movedBlocks(witness)).toHaveCount(0);
+
+  const sending = page.waitForRequest('**/api/focus-changes');
+  await context.setOffline(false);
+  const sent = await sending;
+  try {
+    await drained(page);
+    await expect(movedBlocks(page)).toHaveCount(1);
+    await expect(movedBlocks(witness)).toHaveCount(1, SYNCED);
+  } finally {
+    await openAgain(witness, fetched ?? sent, sent.postDataJSON() as Change);
+  }
+});
+
+const SUNDAY = 6;
+
+function movedBlocks(page: Page): Locator {
+  return page.locator('.block', { hasText: 'moved' }).filter({ hasText: '22:30' });
+}
 
 interface Change {
   readonly id: string;
