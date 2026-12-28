@@ -408,3 +408,13 @@ The tabs become **Tasks, Focus, Week, Templates**. [ADR-0023](0023-the-week-is-p
 - **The base week is not a tab.** It is a screen you open to change a rule, like template authoring.
 
 There is still no sidenav, no bottom bar and no rail. Four tabs must fit at 340px.
+
+*Added by [#107](https://github.com/stainii/task/issues/107):* how the Week screen shows a week.
+
+- **On a phone the name of a topic stands above its days**, not beside them. A name column leaves a day
+  about 32px at 340px, and a label such as *Sunday morning* does not fit in that. From 780px the name
+  stands beside its days.
+- **Every topic has a row**, also when it has no block this week. A paused topic says *paused*. Blocks
+  that were planned before the pause still show.
+- **The hour schedule fits the screen too**, so nothing scrolls sideways. A long name is cut off there;
+  the grid above it says the name in full. A block without a start time stands above the hours.

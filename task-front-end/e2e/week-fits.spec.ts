@@ -1,0 +1,99 @@
+import { expect, Page, test } from '@playwright/test';
+
+import { SYNCED } from './app';
+
+/**
+ * **The Week screen fits a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ *
+ * This is geometry, so only a real browser can see it. The week comes from this file and not from the
+ * server: the example base week has no long names, and no two blocks of one topic on one day. The service
+ * worker is off, because its requests would go around `page.route`.
+ */
+test.use({ viewport: { width: 340, height: 740 }, serviceWorkers: 'block' });
+
+test('the week fits at 340px, with the hour schedule open as well', async ({ page }) => {
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json: aFullWeek() }));
+  await page.goto('/week');
+  await expect(page.getByRole('rowheader')).toHaveCount(3, SYNCED);
+
+  await expect(page.locator('nav.tabs a')).toHaveText(['Tasks', 'Focus', 'Week', 'Templates']);
+  await expect(page.getByRole('cell').first().getByRole('listitem')).toHaveCount(2);
+  expect(await sticksOut(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Show the hour schedule' }).click();
+  await expect(page.getByRole('region', { name: 'Hour schedule' })).toBeVisible();
+  expect(await sticksOut(page)).toEqual([]);
+});
+
+/** What is wider than its box or than the screen. A name in the schedule may be cut off. */
+function sticksOut(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const wide = [...document.querySelectorAll<HTMLElement>('html, nav.tabs, app-week *')]
+      .filter((element) => element.closest('.visually-hidden') === null)
+      .filter((element) => {
+        const cutOff = getComputedStyle(element).overflowX === 'hidden';
+        return (
+          element.getBoundingClientRect().right > window.innerWidth ||
+          (!cutOff && element.scrollWidth > element.clientWidth && element.clientWidth > 0)
+        );
+      });
+    return wide.map((element) => `${element.className} ${element.textContent?.trim() ?? ''}`);
+  });
+}
+
+function aFullWeek(): object {
+  const today = new Date();
+  const monday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - ((today.getDay() + 6) % 7),
+  );
+  const day = (offset: number) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + offset);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  };
+
+  const topic = (id: string, name: string, active = true) => ({
+    id,
+    name,
+    active,
+    whenMissed: 'LAPSE',
+    shows: 'NONE',
+    context: null,
+    givesWay: false,
+  });
+  const block = (topicId: string, offset: number, start: string | null, label: string | null) => ({
+    id: crypto.randomUUID(),
+    topicId,
+    day: day(offset),
+    minutes: 45,
+    start,
+    label,
+    reminder: null,
+  });
+
+  const week = [0, 1, 2, 3, 4, 5, 6];
+  return {
+    monday: day(0),
+    topics: [
+      topic('piano', 'Piano'),
+      topic('long', 'Photographyequipmentmaintenance and everything around it'),
+      topic('paused', 'Choir', false),
+    ],
+    fixedHours: ['MONDAY', 'SUNDAY'].map((weekday) => ({
+      id: crypto.randomUUID(),
+      weekday,
+      from: '09:00',
+      to: '17:30',
+      name: 'Administration',
+    })),
+    blocks: week.flatMap((offset) => [
+      block('piano', offset, '07:15', null),
+      block('piano', offset, '20:00', null),
+      block('long', offset, null, 'Wednesday afternoon, after the supermarket'),
+      block('long', offset, '20:15', null),
+    ]),
+    changes: [],
+  };
+}

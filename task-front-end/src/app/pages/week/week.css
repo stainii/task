@@ -1,0 +1,271 @@
+:host {
+  display: block;
+  max-width: 900px;
+  margin-inline: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+h2 {
+  margin: 4px 0 12px;
+  font-size: 20px;
+}
+
+.nothing {
+  margin: 0;
+  color: var(--app-muted);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* On a phone the name stands above its days, so a day has room for a time and a name for its words. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding-bottom: 10px;
+}
+
+.row .topic {
+  grid-column: 1 / -1;
+}
+
+.days {
+  position: relative;
+  padding-bottom: 6px;
+}
+
+.days .topic {
+  position: absolute;
+}
+
+.days > [role='columnheader']:not(.topic),
+.schedule h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--app-muted);
+}
+
+.date {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.days > .today:not(.topic),
+.schedule h3.today {
+  color: var(--app-accent);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.name::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--topic);
+  border-radius: 50%;
+}
+
+.count {
+  font-size: 13px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  min-height: 36px;
+  background: var(--app-chip);
+  border-radius: 7px;
+}
+
+.cell ul {
+  display: grid;
+  gap: 3px;
+  height: 100%;
+}
+
+.block {
+  position: relative;
+  color: var(--app-ink);
+  background: var(--app-surface);
+  border: 1px solid var(--topic);
+  border-radius: 7px;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.block.done {
+  color: var(--app-bg);
+  background: var(--topic);
+}
+
+.block.missed {
+  color: var(--app-muted);
+  border-color: var(--app-muted);
+  border-style: dashed;
+}
+
+.cell .block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 2px 1px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small enough that `Sunday` stays on one line at 340px. */
+.cell .label {
+  padding-inline: 0;
+  font-size: 11px;
+}
+
+.toggle {
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-accent);
+  background: var(--app-surface);
+  border: 1px solid var(--app-accent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .toggle:hover {
+    background: var(--app-chip);
+  }
+}
+
+/* Three rows that all days share: the name, the blocks without a time, and the hours. */
+.schedule {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  grid-template-columns: 18px repeat(7, minmax(0, 1fr));
+  gap: 6px 3px;
+  margin-top: 16px;
+}
+
+.axis,
+.day {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+}
+
+.axis .hours {
+  grid-row: 3;
+}
+
+.hours {
+  position: relative;
+}
+
+.axis span {
+  position: absolute;
+  right: 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--app-muted);
+  transform: translateY(-50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.day .hours {
+  background: repeating-linear-gradient(var(--app-line) 0 1px, var(--app-surface) 1px var(--hour));
+  border-radius: 7px;
+}
+
+.untimed {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+
+/* A name that is too long is cut off here. The grid above says it in full, in the same colour. */
+.schedule li {
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 1.1;
+  overflow-wrap: normal;
+  border-radius: 4px;
+}
+
+.schedule .hours li {
+  position: absolute;
+}
+
+.schedule .fixed {
+  inset-inline: 0;
+  color: var(--app-muted);
+  background: var(--app-chip);
+}
+
+/* The one continuum: from here there is room for the name beside its days. */
+@media (min-width: 780px) {
+  .row {
+    grid-template-columns: 150px repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    padding-bottom: 5px;
+  }
+
+  .row .topic {
+    grid-column: auto;
+    align-self: center;
+  }
+
+  .days .topic {
+    position: static;
+  }
+
+  .row .count {
+    display: block;
+  }
+
+  .cell .block {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+
+  .schedule {
+    grid-template-columns: 24px repeat(7, minmax(0, 1fr));
+    gap: 6px 5px;
+  }
+
+  .schedule li {
+    padding: 0 5px;
+    font-size: 12px;
+    line-height: 1;
+  }
+}

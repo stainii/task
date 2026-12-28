@@ -1,0 +1,268 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { NOW } from '../../clock';
+import { FocusWeeks } from '../../domain/focus';
+import {
+  aBlock,
+  aBlockWithoutTime,
+  aChange,
+  aQueuedChange,
+  aTopic,
+  someFixedHours,
+  someWeeks,
+} from '../../domain/focus.mother';
+import { LocalStore } from '../../store/local-store';
+import { AuthService } from '../../sync/auth';
+import { FocusApi } from '../../sync/focus-api';
+import { SyncApi } from '../../sync/sync-api';
+import { SyncService } from '../../sync/sync';
+import { radio } from '../../testing';
+import { Week } from './week';
+
+/** The screen over the real store, without a connection. Whether it fits is the end-to-end suite's. */
+
+let now: Date;
+let fixture: ComponentFixture<Week>;
+let fetches: number;
+
+async function render(weeks: FocusWeeks | null): Promise<void> {
+  if (weeks !== null) {
+    await TestBed.inject(LocalStore).replaceFocusWeeks(weeks);
+  }
+  fixture = TestBed.createComponent(Week);
+  await fixture.whenStable();
+}
+
+function element(): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+/** Everything a screen reader reads in each match: hidden words count, and `aria-hidden` ones do not. */
+function spoken(selector: string): string[] {
+  return [...element().querySelectorAll(selector)].map((node) => {
+    const copy = node.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove());
+    return wordsOf(copy);
+  });
+}
+
+/** What each match shows to someone who looks at it. */
+function shown(selector: string): string[] {
+  return [...element().querySelectorAll(selector)].map((node) => {
+    const copy = node.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.visually-hidden').forEach((hidden) => hidden.remove());
+    return wordsOf(copy);
+  });
+}
+
+function wordsOf(node: Node): string {
+  return (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function toggle(): HTMLButtonElement | null {
+  return element().querySelector<HTMLButtonElement>('button[aria-expanded]');
+}
+
+describe('the Week screen', () => {
+  const piano = aTopic({ name: 'Piano' });
+  const running = aTopic({ name: 'Running' });
+  const topics = [piano, running];
+
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory();
+    // The interval alone: the fake IndexedDB needs the other timers.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    // A Wednesday.
+    now = new Date('2026-05-13T12:00:00');
+    radio(false);
+    fetches = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NOW, useValue: () => now },
+        { provide: AuthService, useValue: { token: () => Promise.resolve({ kind: 'unknown' }) } },
+        { provide: SyncApi, useValue: {} },
+        {
+          provide: FocusApi,
+          useValue: {
+            weeks: () => {
+              fetches++;
+              return Promise.reject(new Error('no server here'));
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(async () => {
+    fixture.destroy();
+    await TestBed.inject(SyncService).stop();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('shows a check, a dash, or the planned time or label, each with words to hear', async () => {
+    const done = aBlock(piano, { day: '2026-05-11', start: '18:00' });
+    await render(
+      someWeeks({
+        topics: [piano],
+        blocks: [
+          done,
+          aBlock(piano, { day: '2026-05-12', start: '19:30' }),
+          aBlock(piano, { day: '2026-05-13', start: '07:15' }),
+          aBlockWithoutTime(piano, 'Sunday morning', { day: '2026-05-17' }),
+        ],
+        changes: [aChange({ blockId: done.id })],
+      }),
+    );
+
+    const cells = '[role=cell]';
+    expect(spoken(cells)).toEqual([
+      'Done, 18:00',
+      'Missed, 19:30',
+      'Planned, 07:15',
+      '',
+      '',
+      '',
+      'Planned, Sunday morning',
+    ]);
+    expect(shown(cells)).toEqual(['', '–', '07:15', '', '', '', 'Sunday morning']);
+    expect(element().querySelectorAll('[role=cell] svg')).toHaveLength(1);
+  });
+
+  it('names the days, marks today, and has a count per topic and for the whole week', async () => {
+    const done = aBlock(piano, { day: '2026-05-11' });
+    await render(
+      someWeeks({
+        topics,
+        blocks: [done, aBlock(piano), aBlock(running)],
+        changes: [aChange({ blockId: done.id })],
+      }),
+    );
+
+    expect(spoken('h2')).toEqual(['1 of 3 blocks done']);
+    expect(spoken('[role=rowheader]')).toEqual(['Piano 1 of 2', 'Running 0 of 1']);
+    expect(spoken('[role=columnheader]')).toEqual([
+      'Topic',
+      'Mon 11',
+      'Tue 12',
+      'Wed 13',
+      'Thu 14',
+      'Fri 15',
+      'Sat 16',
+      'Sun 17',
+    ]);
+    expect(spoken('[role=columnheader][aria-current=date]')).toEqual(['Wed 13']);
+  });
+
+  it('shows both blocks of one topic on one day', async () => {
+    await render(
+      someWeeks({
+        topics: [piano],
+        blocks: [aBlock(piano, { start: '20:00' }), aBlock(piano, { start: '07:15' })],
+      }),
+    );
+
+    expect(shown('[role=cell]:nth-of-type(4) li')).toEqual(['07:15', '20:00']);
+  });
+
+  it('says that a topic is paused, and still shows the blocks it has this week', async () => {
+    const choir = aTopic({ name: 'Choir', active: false });
+    const drawing = aTopic({ name: 'Drawing', active: false });
+    await render(
+      someWeeks({
+        topics: [choir, drawing, piano],
+        blocks: [aBlock(choir, { day: '2026-05-11' })],
+      }),
+    );
+
+    expect(spoken('[role=rowheader]')).toEqual([
+      'Choir 0 of 1, paused',
+      'Drawing paused',
+      'Piano no blocks',
+    ]);
+    expect(spoken('[role=cell] li')).toEqual(['Missed, 18:00']);
+  });
+
+  it('shows a tick that still waits to be sent', async () => {
+    const block = aBlock(piano);
+    await render(someWeeks({ topics: [piano], blocks: [block] }));
+
+    await TestBed.inject(SyncService).recordFocusChange(
+      aQueuedChange({ change: aChange({ blockId: block.id }) }),
+    );
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(spoken('[role=cell] li')).toEqual(['Done, 18:00']);
+    });
+  });
+
+  it('calls a block missed at midnight, without a tap', async () => {
+    await render(someWeeks({ topics: [piano], blocks: [aBlock(piano)] }));
+    expect(spoken('[role=cell] li')).toEqual(['Planned, 18:00']);
+
+    now = new Date('2026-05-14T00:00:00');
+    vi.advanceTimersByTime(5_000);
+    await fixture.whenStable();
+
+    expect(spoken('[role=cell] li')).toEqual(['Missed, 18:00']);
+  });
+
+  it('opens the hour schedule with the button, closes it again, and starts closed', async () => {
+    const done = aBlock(piano, { start: '18:00' });
+    await render(
+      someWeeks({
+        topics,
+        blocks: [done, aBlockWithoutTime(running, 'After lunch')],
+        fixedHours: [someFixedHours({ from: '09:00', to: '17:30', name: 'Work' })],
+        changes: [aChange({ blockId: done.id })],
+      }),
+    );
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(spoken('.schedule')).toEqual([]);
+
+    toggle()?.click();
+    await fixture.whenStable();
+
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+    expect(spoken('.schedule h3')[2]).toBe('Wed 13');
+    expect(spoken('.schedule li')).toEqual([
+      'Running, After lunch, planned',
+      'Work, 09:00–17:30',
+      'Piano, 18:00, done',
+    ]);
+
+    toggle()?.click();
+    await fixture.whenStable();
+
+    expect(spoken('.schedule')).toEqual([]);
+  });
+
+  it.each([
+    ['before the first visit', null, 'not on this device yet'],
+    [
+      'when what it holds is too old',
+      someWeeks({ monday: '2026-04-27', topics }),
+      'not on this device yet',
+    ],
+    ['when there is no base week', someWeeks(), 'There is no base week yet.'],
+  ])('says why there is no week %s', async (_, weeks, words) => {
+    await render(weeks);
+
+    expect(spoken('.nothing')[0]).toContain(words);
+    expect(spoken('h2')).toEqual([]);
+    expect(toggle()).toBeNull();
+  });
+
+  it('fetches every minute while it is on screen', async () => {
+    radio(true);
+    await render(someWeeks({ topics }));
+    expect(fetches).toBe(1);
+
+    vi.advanceTimersByTime(60_000);
+    expect(fetches).toBe(2);
+  });
+});
