@@ -8,7 +8,7 @@ import { builtLabel, syncedLabel } from '../../ui/wording';
 
 /**
  * The boring screen (ADR-0014): what is left *after* a banner has already spoken — the two build
- * dates, the 07:30 push toggle for this device, and log out.
+ * dates, the push toggle for this device, and log out.
  *
  * **Deliberately not a peer of the two destinations**, because ADR-0009 rules that health must come
  * to you. Nobody opens a status page daily, which is the whole reason a dashboard was rejected as

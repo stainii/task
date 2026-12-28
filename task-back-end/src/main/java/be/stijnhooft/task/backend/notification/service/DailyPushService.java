@@ -1,18 +1,13 @@
 package be.stijnhooft.task.backend.notification.service;
 
 import be.stijnhooft.task.backend.notification.domain.DailyDigest;
-import be.stijnhooft.task.backend.notification.domain.PushSubscription;
-import be.stijnhooft.task.backend.notification.webpush.PushOutcome;
-import be.stijnhooft.task.backend.notification.webpush.WebPushClient;
 import be.stijnhooft.task.backend.task.DueTasks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 
 /// **The 07:30 push**: ask `task` what is due today, and if anything is, tell every registered
@@ -34,13 +29,14 @@ import java.time.LocalDate;
 @Slf4j
 public class DailyPushService {
 
-    /// Three strings out of a record, the same way `MapToJsonConverter` does it: a mapper with no
-    /// configuration to inherit and nothing to inject.
-    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    /// How long the push service should hold the message for a device that is offline. Four hours:
+    /// the message says *what is due today* and a phone switched on in the evening is better served
+    /// by the overview than by a morning notification arriving at dinner. It is not zero, because a
+    /// phone in a pocket at 07:30 is the normal case, not an edge one.
+    private static final Duration TIME_TO_LIVE = Duration.ofHours(4);
 
     private final DueTasks dueTasks;
-    private final PushSubscriptionService subscriptions;
-    private final WebPushClient webPushClient;
+    private final PushSender pushSender;
     private final Clock clock;
 
     public void pushWhatIsDueToday() {
@@ -54,40 +50,7 @@ public class DailyPushService {
             return;
         }
 
-        var devices = subscriptions.all();
-        if (devices.isEmpty()) {
-            return;
-        }
-
-        // The envelope, never the record: `ngsw-worker.js` shows nothing for a payload without a
-        // `notification` object, and every layer below this one would still report success. See
-        // `DailyDigest#asServiceWorkerPayload`.
-        var payload = MAPPER.writeValueAsString(digest.get().asServiceWorkerPayload())
-                .getBytes(StandardCharsets.UTF_8);
-        var delivered = 0;
-        for (PushSubscription device : devices) {
-            if (send(device, payload) == PushOutcome.DELIVERED) {
-                delivered++;
-            }
-        }
-        log.info("Notified {} of {} device(s) about {} task(s) due on {}.",
-                delivered, devices.size(), digest.get().body(), today);
+        pushSender.tellEveryDevice(digest.get().asServiceWorkerPayload(), TIME_TO_LIVE,
+                "%s task(s) due on %s".formatted(digest.get().body(), today));
     }
-
-    /// One device's failure is one device's failure — `DueTemplateChecker`'s rule, for the same
-    /// reason: without it, a phone whose push service is having a bad morning stops the tablet from
-    /// being told anything at all.
-    private PushOutcome send(PushSubscription device, byte[] payload) {
-        try {
-            var outcome = webPushClient.send(device.target(), payload);
-            if (outcome == PushOutcome.GONE) {
-                subscriptions.forget(device);
-            }
-            return outcome;
-        } catch (RuntimeException e) {
-            log.error("Could not notify device {}.", device.id(), e);
-            return PushOutcome.FAILED;
-        }
-    }
-
 }

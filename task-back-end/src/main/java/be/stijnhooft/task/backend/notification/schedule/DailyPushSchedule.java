@@ -32,7 +32,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 @RequiredArgsConstructor
 public class DailyPushSchedule {
 
-    /// A constant, and referenced by `DailyPushScheduleTest`, so what is asserted is the expression
+    /// A constant, and referenced by `PushScheduleTest`, so what is asserted is the expression
     /// this annotation actually uses rather than a copy of it that can drift.
     public static final String AT_HALF_PAST_SEVEN = "0 30 7 * * *";
 

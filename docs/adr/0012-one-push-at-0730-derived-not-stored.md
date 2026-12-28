@@ -367,6 +367,10 @@ previous run and up to now. The previous run is kept in memory, and at start-up 
 second run finds nothing, and a restart sends no late pushes. The accepted cost is that a block which
 starts during a restart stays silent.
 
+*Refined by [#110](https://github.com/stainii/task/issues/110):* a run looks back at most **five minutes**, however
+long ago the previous run was. So a job that hung, or a computer that slept, sends no late pushes either. A
+block that moves after its push speaks again at its new time.
+
 **A start push must expire.** A phone that was off would otherwise hear at 20:00 that something began
 at 18:00. Its `TTL` is the length of the block, where the 07:30 push keeps its own.
 

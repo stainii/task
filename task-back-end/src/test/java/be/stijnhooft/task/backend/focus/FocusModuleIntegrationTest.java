@@ -3,6 +3,7 @@ package be.stijnhooft.task.backend.focus;
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.TestClock;
 import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
+import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
 import be.stijnhooft.task.backend.focus.domain.BlockOutcome;
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
@@ -37,11 +38,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static be.stijnhooft.task.backend.focus.TopicMother.at;
 import static be.stijnhooft.task.backend.focus.TopicMother.labelled;
 import static be.stijnhooft.task.backend.focus.TopicMother.pausedTopic;
 import static be.stijnhooft.task.backend.focus.TopicMother.topic;
+import static be.stijnhooft.task.backend.focus.TopicMother.topicNamed;
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
@@ -68,6 +71,9 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     @Autowired
     private FocusChangeRepository changeRepository;
+
+    @Autowired
+    private StartingBlocks startingBlocks;
 
     @Autowired
     private Clock clock;
@@ -288,6 +294,87 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(change(plannedBlock().id(), "DONE", null))
                 .exchange().expectStatus().isUnauthorized();
+    }
+
+    /// 18:00 is 17:00 UTC in winter and 16:00 UTC in summer.
+    @ParameterizedTest
+    @CsvSource({"2026-02-02, 2026-02-02T17:00:00Z", "2026-07-06, 2026-07-06T16:00:00Z"})
+    void anOpenBlockStartsAtItsOwnLocalTime(LocalDate monday, Instant start) {
+        var topic = plannedTopic(monday, at(MONDAY, "18:00"));
+
+        assertThat(startingAt(start, topic)).containsExactly(new StartingBlock(topic.name(), 45));
+        assertThat(startingAt(start.minusSeconds(60), topic)).isEmpty();
+        assertThat(startingAt(start.plusSeconds(60), topic)).isEmpty();
+    }
+
+    /// On the first Sunday 02:30 does not exist, and on the second it happens twice.
+    @ParameterizedTest
+    @CsvSource({"2026-03-23, 2026-03-28T23:00:00Z", "2026-10-19, 2026-10-24T22:00:00Z"})
+    void aBlockInTheHourOfAClockChangeStartsOnce(LocalDate monday, Instant midnight) {
+        var topic = plannedTopic(monday, at(SUNDAY, "02:30"));
+
+        var starts = IntStream.rangeClosed(1, 6 * 60)
+                .mapToObj(minute -> startingAt(midnight.plusSeconds(minute * 60L), topic))
+                .flatMap(List::stream);
+
+        assertThat(starts).hasSize(1);
+    }
+
+    @Test
+    void aBlockWithoutATimeStartsAtItsReminderOrNever() {
+        var monday = LocalDate.of(2026, 2, 2);
+        var reminded = plannedTopic(monday, labelled(SATURDAY, "Saturday afternoon", "13:30"));
+        var silent = plannedTopic(monday, labelled(SATURDAY, "Saturday afternoon", null));
+
+        assertThat(startingAt(Instant.parse("2026-02-07T12:30:00Z"), reminded)).hasSize(1);
+        assertThat(startingBlocks.openBlocksStartingIn(
+                Instant.parse("2026-02-01T23:00:00Z"), Instant.parse("2026-02-08T23:00:00Z")))
+                .extracting(StartingBlock::topic)
+                .contains(reminded.name())
+                .doesNotContain(silent.name());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DONE", "NOT_DONE"})
+    void aBlockThatIsNoLongerOpenDoesNotStart(String status) {
+        var topic = plannedTopic(LocalDate.of(2026, 2, 2), at(MONDAY, "18:00"));
+        var start = Instant.parse("2026-02-02T17:00:00Z");
+        var closed = change(blocksOf(topic).getFirst().id(), status, null);
+
+        send(closed).expectStatus().isOk();
+        assertThat(startingAt(start, topic)).isEmpty();
+
+        send(change(blocksOf(topic).getFirst().id(), null, closed.get("id"))).expectStatus().isOk();
+        assertThat(startingAt(start, topic)).hasSize(1);
+    }
+
+    @Test
+    void aMovedBlockStartsAtItsNewTimeOnly() {
+        var topic = plannedTopic(LocalDate.of(2026, 2, 2),
+                at(MONDAY, "18:00"), labelled(SATURDAY, "Saturday afternoon", "13:30"));
+        for (var block : blocksOf(topic)) {
+            if (block.day().isBefore(LocalDate.of(2026, 2, 9))) {
+                send(move(block, LocalDate.of(2026, 2, 8), "20:30")).expectStatus().isOk();
+            }
+        }
+
+        assertThat(startingAt(Instant.parse("2026-02-02T17:00:00Z"), topic)).isEmpty();
+        assertThat(startingAt(Instant.parse("2026-02-07T12:30:00Z"), topic)).isEmpty();
+        assertThat(startingAt(Instant.parse("2026-02-08T19:30:00Z"), topic)).hasSize(2);
+    }
+
+    /// The blocks of this topic that start in the minute up to and including this moment.
+    private List<StartingBlock> startingAt(Instant moment, Topic topic) {
+        return startingBlocks.openBlocksStartingIn(moment.minusSeconds(60), moment).stream()
+                .filter(block -> block.topic().equals(topic.name()))
+                .toList();
+    }
+
+    /// A topic with a name of its own, because a starting block has no id.
+    private Topic plannedTopic(LocalDate monday, BlockDefinition... blocks) {
+        var topic = topicRepository.save(topicNamed("Piano " + UUID.randomUUID(), blocks));
+        plannerAt(Clock.fixed(monday.atStartOfDay(TestClock.ZONE).toInstant(), TestClock.ZONE)).plan();
+        return topic;
     }
 
     private FocusBlock plannedBlock() {

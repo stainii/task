@@ -2,11 +2,13 @@
 # stack never sets. How to run it: docs/operating-manual.md.
 #
 # Every schedule is off: this process starts beside, or instead of, the real back-end, and must not
-# fire templates or send the push.
+# fire templates or send a push.
 task:
   due-check:
     enabled: false
   daily-push:
+    enabled: false
+  block-push:
     enabled: false
   focus-planning:
     enabled: false

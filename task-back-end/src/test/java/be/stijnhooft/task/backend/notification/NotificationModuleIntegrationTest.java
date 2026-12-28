@@ -1,6 +1,7 @@
 package be.stijnhooft.task.backend.notification;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
+import be.stijnhooft.task.backend.focus.StartingBlocks;
 import be.stijnhooft.task.backend.notification.domain.PushSubscription;
 import be.stijnhooft.task.backend.notification.dto.PushSubscriptionDto;
 import be.stijnhooft.task.backend.notification.dto.PushSubscriptionRemovalDto;
@@ -21,7 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// `notification` bootstrapping alone, which is the point of a module test: it needs `task` only
-/// through `DueTasks`, and the mock is what proves that
+/// through `DueTasks` and `focus` only through `StartingBlocks`, and the mocks are what proves that
 /// ([ADR-0003](../../../../../../../../docs/adr/0003-two-modules-with-package-visibility-as-the-boundary.md)'s
 /// dependency runs one way, `notification → task`).
 ///
@@ -39,6 +40,9 @@ class NotificationModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     @MockitoBean
     private DueTasks dueTasks;
+
+    @MockitoBean
+    private StartingBlocks startingBlocks;
 
     private RestTestClient restTestClient;
 

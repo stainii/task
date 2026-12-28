@@ -17,12 +17,14 @@ top to bottom direction
 
 System_Boundary("TaskBackEndApplication_boundary", "TaskBackEndApplication", $tags="") {
   Container_Boundary("TaskBackEndApplication.TaskBackEndApplication_boundary", "TaskBackEndApplication", $tags="") {
+    Component(TaskBackEndApplication.TaskBackEndApplication.Focus, "Focus", $techn="Module", $descr="", $tags="", $link="")
     Component(TaskBackEndApplication.TaskBackEndApplication.Task, "Task", $techn="Module", $descr="", $tags="", $link="")
     Component(TaskBackEndApplication.TaskBackEndApplication.Notification, "Notification", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
 
+Rel(TaskBackEndApplication.TaskBackEndApplication.Notification, TaskBackEndApplication.TaskBackEndApplication.Focus, "uses", $techn="", $tags="", $link="")
 Rel(TaskBackEndApplication.TaskBackEndApplication.Notification, TaskBackEndApplication.TaskBackEndApplication.Task, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)

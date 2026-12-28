@@ -21,7 +21,7 @@ export const NOTIFICATION_PERMISSION = new InjectionToken<() => NotificationPerm
 );
 
 /**
- * Why the 07:30 toggle is not doing what it was asked.
+ * Why the push toggle is not doing what it was asked.
  *
  * `refused` is permanent until the user visits site settings; `unreachable` is weather. Collapsing
  * the two is how a transient `503` comes to be reported as a browser permission problem.
@@ -29,7 +29,7 @@ export const NOTIFICATION_PERMISSION = new InjectionToken<() => NotificationPerm
 export type PushProblem = 'refused' | 'unreachable' | null;
 
 /**
- * **One device's registration for the 07:30 push**
+ * **One device's registration for every push**
  * ([ADR-0012](../../../../docs/adr/0012-one-push-at-0730-derived-not-stored.md)), and the repair
  * that keeps it alive.
  *
@@ -73,7 +73,7 @@ export class PushService {
   private readonly on = signal(false);
   private readonly wrong = signal<PushProblem>(null);
 
-  /** Whether this device is registered for the 07:30 push right now. */
+  /** Whether this device is registered for push right now. */
   readonly enabled = this.on.asReadonly();
 
   /**
@@ -136,7 +136,7 @@ export class PushService {
    * The toggle going off — **the browser first, the server second.**
    *
    * That order is what makes the failure safe. Once `unsubscribe` has run the endpoint is dead, so
-   * even if the removal never reaches the server the next 07:30 push gets a `410` and prunes the row
+   * even if the removal never reaches the server the next push gets a `410` and prunes the row
    * itself. The reverse order would leave a device that is still subscribed if the local call
    * failed, and a toggle showing off while notifications kept arriving.
    */

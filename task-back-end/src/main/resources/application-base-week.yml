@@ -8,6 +8,8 @@ task:
     enabled: false
   daily-push:
     enabled: false
+  block-push:
+    enabled: false
   focus-planning:
     enabled: false
 
