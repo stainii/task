@@ -9,7 +9,7 @@ import {
 
 import { addDays } from '../domain/dates';
 import { PAST_DAY_PRESETS } from '../domain/patches';
-import { CompletionCorrection } from './toasts';
+import { CompletionCorrection, ToastOffer } from './toasts';
 import { doneOnLabel } from './wording';
 
 /**
@@ -36,7 +36,12 @@ import { doneOnLabel } from './wording';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="undoable app-toast" role="status">
-      <span class="what">{{ what() }}</span>
+      <span class="what" [class.wide]="offer() !== null">{{ what() }}</span>
+      @if (offer(); as offer) {
+        <button type="button" class="offer app-toast-action" (click)="offer.take()">
+          {{ offer.label }}
+        </button>
+      }
       <button type="button" class="undo app-toast-action" (click)="undo.emit()">Undo</button>
 
       @if (correction(); as correction) {
@@ -75,6 +80,11 @@ import { doneOnLabel } from './wording';
     </div>
   `,
   styles: `
+    /* Two buttons beside the sentence would leave it a narrow column on a phone. */
+    .what.wide {
+      flex-basis: 100%;
+    }
+
     /* Its own line under the sentence: the sentence and Undo are the flex row .app-toast lays out,
        and this wraps below them (ADR-0015's toast stays one card, not two). */
     .when {
@@ -110,6 +120,9 @@ export class UndoToast {
    * templates list's toasts.
    */
   readonly correction = input<CompletionCorrection | null>(null);
+
+  /** A next step beside Undo, or `null` where there is none. */
+  readonly offer = input<ToastOffer | null>(null);
 
   readonly undo = output<void>();
 

@@ -1,5 +1,6 @@
 package be.stijnhooft.task.backend.focus.dto;
 
+import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.Shows;
@@ -23,6 +24,7 @@ public record FocusWeeksDto(
         LocalDate monday,
         List<TopicDto> topics,
         List<FixedHoursDto> fixedHours,
+        List<AllowedMomentDto> allowedMoments,
         List<BlockDto> blocks,
         List<FocusChangeDto> changes) {
 
@@ -52,6 +54,21 @@ public record FocusWeeksDto(
 
         public static FixedHoursDto of(FixedHours hours) {
             return new FixedHoursDto(hours.id(), hours.weekday(), hours.fromTime(), hours.toTime(), hours.name());
+        }
+    }
+
+    public record AllowedMomentDto(
+            UUID id,
+            DayOfWeek weekday,
+            @JsonFormat(pattern = HOUR_AND_MINUTE) LocalTime start,
+            @Nullable UUID topicId,
+            @Nullable Integer maxMinutes,
+            boolean costsFreeTime,
+            boolean duringFixedHours) {
+
+        public static AllowedMomentDto of(AllowedMoment moment) {
+            return new AllowedMomentDto(moment.id(), moment.weekday(), moment.startTime(), moment.topicId(),
+                    moment.maxMinutes(), moment.costsFreeTime(), moment.duringFixedHours());
         }
     }
 

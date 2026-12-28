@@ -6,6 +6,7 @@ import {
   FixedHours,
   FocusBlock,
   FocusWeeks,
+  isMissed,
   Minute,
   minuteOf,
   Topic,
@@ -17,7 +18,7 @@ import {
  */
 
 /** What a week says about a block. *Missed* is an open block whose day is over; nothing stores it. */
-export type BlockState = 'DONE' | 'MISSED' | 'PLANNED';
+export type BlockState = 'DONE' | 'NOT_DONE' | 'MISSED' | 'PLANNED';
 
 export interface WeekBlock {
   readonly block: FocusBlock;
@@ -66,7 +67,7 @@ function blocksOf(entries: readonly DayEntry[], today: IsoDate): readonly WeekBl
       return [];
     }
     const { block, topic, status } = entry;
-    const state = status === 'DONE' ? 'DONE' : block.day < today ? 'MISSED' : 'PLANNED';
+    const state = status !== 'OPEN' ? status : isMissed(entry, today) ? 'MISSED' : 'PLANNED';
     return [{ block, topic, state }];
   });
 }

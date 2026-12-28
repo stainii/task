@@ -1,0 +1,31 @@
+{
+  "rule": "The reason belongs to the status it came with. A newer status without a reason has none.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "NOT_DONE",
+      "reason": "FAMILY",
+      "day": null,
+      "start": null,
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:00Z",
+      "status": "NOT_DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "NOT_DONE",
+    "reason": null,
+    "day": null,
+    "start": null
+  }
+}

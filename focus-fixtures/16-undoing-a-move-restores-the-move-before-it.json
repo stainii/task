@@ -1,0 +1,41 @@
+{
+  "rule": "Undoing a move puts the block back where the move before it had put it.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-15",
+      "start": "20:30",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-17",
+      "start": "18:00",
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000003",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:05Z",
+      "status": null,
+      "reason": null,
+      "day": null,
+      "start": null,
+      "voids": "aaaaaaaa-0000-0000-0000-000000000002"
+    }
+  ],
+  "expected": {
+    "status": "OPEN",
+    "reason": null,
+    "day": "2026-05-15",
+    "start": "20:30"
+  }
+}

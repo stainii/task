@@ -31,10 +31,12 @@ export class CompletionToast {
       `Completed — ${task.name}`,
       () => this.sync.record(undoPatch(completion, this.now())),
       {
-        on,
-        today: today(this.now()),
-        changeDay: (to) => void this.changeDay(task, completion, to),
-        pickDay: () => void this.pickDay(task, completion),
+        correction: {
+          on,
+          today: today(this.now()),
+          changeDay: (to) => void this.changeDay(task, completion, to),
+          pickDay: () => void this.pickDay(task, completion),
+        },
       },
     );
   }

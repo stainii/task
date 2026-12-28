@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
-import { FocusWeeks } from '../domain/focus';
+import { AllowedMoment, FocusWeeks } from '../domain/focus';
 import { FocusChange, QueuedFocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -364,11 +364,12 @@ export class LocalStore {
     const contexts = await this.contexts();
     return {
       ...weeks,
+      allowedMoments: allowedMomentsOf(weeks),
       topics: weeks.topics.map((topic) => ({
         ...topic,
         context: topic.context === null ? null : spelledAs(contexts, topic.context),
       })),
-      changes: [...changesOf(weeks), ...queued.map(({ change }) => change)],
+      changes: [...changesOf(weeks), ...queued.map(({ change }) => complete(change))],
     };
   }
 
@@ -758,7 +759,17 @@ function queuedOf({ change, topic, day }: QueuedFocusChange): QueuedFocusChange 
 
 /** Weeks that were stored before #106 have no changes. */
 function changesOf(weeks: FocusWeeks): readonly FocusChange[] {
-  return (weeks as Partial<FocusWeeks>).changes ?? [];
+  return ((weeks as Partial<FocusWeeks>).changes ?? []).map(complete);
+}
+
+/** A change that was stored before #108 has only a status and a void. */
+function complete(change: FocusChange): FocusChange {
+  return { ...{ reason: null, day: null, start: null }, ...change };
+}
+
+/** Weeks that were stored before #108 have none. */
+function allowedMomentsOf(weeks: FocusWeeks): readonly AllowedMoment[] {
+  return (weeks as Partial<FocusWeeks>).allowedMoments ?? [];
 }
 
 interface Held {

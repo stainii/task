@@ -45,7 +45,18 @@ export type Toast =
       readonly undo: () => void;
       /** Issue #83, variant A — set only behind a completion the overview panel made. */
       readonly correction?: CompletionCorrection;
+      /** A next step that the user may take instead of Undo (#108). */
+      readonly offer?: ToastOffer;
     };
+
+/** One button beside Undo. */
+export interface ToastOffer {
+  readonly label: string;
+  readonly take: () => void;
+}
+
+/** What may stand in an undo toast beside the sentence and Undo. */
+export type UndoExtras = Pick<Extract<Toast, { kind: 'undoable' }>, 'correction' | 'offer'>;
 
 /**
  * The app's **one** bottom corner ([#67](https://github.com/stainii/task/issues/67)).
@@ -104,7 +115,7 @@ export class Toasts {
   }
 
   /** Shows an *Undo* that leaves the corner once it is pressed. */
-  offerUndo(what: string, undo: () => Promise<unknown>, correction?: CompletionCorrection): void {
+  offerUndo(what: string, undo: () => Promise<unknown>, extras: UndoExtras = {}): void {
     const toast: Toast = {
       kind: 'undoable',
       what,
@@ -112,7 +123,7 @@ export class Toasts {
         this.dismiss(toast);
         void undo();
       },
-      correction,
+      ...extras,
     };
     this.show(toast);
   }

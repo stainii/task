@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { SYNCED } from './app';
 
 /**
- * **The Week screen fits a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ * **The Week screen and the block sheet fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
  *
  * This is geometry, so only a real browser can see it. The week comes from this file and not from the
  * server: the example base week has no long names, and no two blocks of one topic on one day. The service
@@ -11,14 +11,24 @@ import { SYNCED } from './app';
  */
 test.use({ viewport: { width: 340, height: 740 }, serviceWorkers: 'block' });
 
-test('the week fits at 340px, with the hour schedule open as well', async ({ page }) => {
-  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json: aFullWeek() }));
+test('the week fits at 340px, with a block sheet or the hour schedule open as well', async ({
+  page,
+}) => {
+  // One week for every fetch, because its blocks have ids of their own.
+  const json = aFullWeek();
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json }));
   await page.goto('/week');
   await expect(page.getByRole('rowheader')).toHaveCount(3, SYNCED);
 
   await expect(page.locator('nav.tabs a')).toHaveText(['Tasks', 'Focus', 'Week', 'Templates']);
   await expect(page.getByRole('cell').first().getByRole('listitem')).toHaveCount(2);
   expect(await sticksOut(page)).toEqual([]);
+
+  await page.getByRole('cell').first().getByRole('button').first().click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).not.toHaveCount(0);
+  expect(await sticksOut(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Show the hour schedule' }).click();
   await expect(page.getByRole('region', { name: 'Hour schedule' })).toBeVisible();
@@ -28,7 +38,9 @@ test('the week fits at 340px, with the hour schedule open as well', async ({ pag
 /** What is wider than its box or than the screen. A name in the schedule may be cut off. */
 function sticksOut(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const wide = [...document.querySelectorAll<HTMLElement>('html, nav.tabs, app-week *')]
+    const wide = [
+      ...document.querySelectorAll<HTMLElement>('html, nav.tabs, app-week *, app-block-sheet *'),
+    ]
       .filter((element) => element.closest('.visually-hidden') === null)
       .filter((element) => {
         const cutOff = getComputedStyle(element).overflowX === 'hidden';
@@ -40,6 +52,8 @@ function sticksOut(page: Page): Promise<string[]> {
     return wide.map((element) => `${element.className} ${element.textContent?.trim() ?? ''}`);
   });
 }
+
+const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 
 function aFullWeek(): object {
   const today = new Date();
@@ -58,7 +72,7 @@ function aFullWeek(): object {
     id,
     name,
     active,
-    whenMissed: 'LAPSE',
+    whenMissed: 'RESCHEDULE',
     shows: 'NONE',
     context: null,
     givesWay: false,
@@ -87,6 +101,16 @@ function aFullWeek(): object {
       from: '09:00',
       to: '17:30',
       name: 'Administration',
+    })),
+    // One a day, so that there are some left on every day but the last evening.
+    allowedMoments: WEEKDAYS.map((weekday) => ({
+      id: crypto.randomUUID(),
+      weekday,
+      start: '23:00',
+      topicId: null,
+      maxMinutes: null,
+      costsFreeTime: true,
+      duringFixedHours: false,
     })),
     blocks: week.flatMap((offset) => [
       block('piano', offset, '07:15', null),

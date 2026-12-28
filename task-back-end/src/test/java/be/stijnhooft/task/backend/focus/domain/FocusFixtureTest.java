@@ -39,7 +39,7 @@ class FocusFixtureTest {
         assertThat(List.of(fixture.changes(), reversed, rotated))
                 .as(fixture.rule())
                 .allSatisfy(changes ->
-                        assertThat(BlockStatus.after(changes)).isEqualTo(fixture.expected().status()));
+                        assertThat(BlockOutcome.after(changes)).isEqualTo(fixture.expected()));
     }
 
     private static List<Path> files() throws IOException {
@@ -48,9 +48,6 @@ class FocusFixtureTest {
         }
     }
 
-    record Fixture(String rule, List<FocusChange> changes, Expected expected) {
-    }
-
-    record Expected(BlockStatus status) {
+    record Fixture(String rule, List<FocusChange> changes, BlockOutcome expected) {
     }
 }

@@ -3,9 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NOW } from '../../clock';
 import { IsoDate, today } from '../../domain/dates';
 import {
+  BlockEntry,
   DayEntry,
   dayLine,
   FocusWeeks,
+  isMissed,
   Progress,
   progressOf,
   tasksDoneIn,
@@ -14,31 +16,30 @@ import {
   topicCounts,
   weekOf,
 } from '../../domain/focus';
-import { doneChange, FocusChange, undoChange } from '../../domain/focus-changes';
 import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
 import { SyncService } from '../../sync/sync';
+import { BlockActs } from '../../ui/block-acts';
+import { BlockSheets } from '../../ui/block-sheets';
 import { CompletionToast } from '../../ui/completion-toast';
 import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
 import { Glyph } from '../../ui/glyph';
 import { GlyphButton } from '../../ui/glyph-button';
 import { RejectedChanges } from '../../ui/rejected-changes';
 import { focusChangeRows } from '../../ui/rejections';
-import { Toasts } from '../../ui/toasts';
 import {
   dateLabel,
   dueLabel,
   dueTone,
   durationLabel,
+  REASON_LABELS,
   tasksDoneLabel,
   weekdayName,
 } from '../../ui/wording';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
-
-type BlockEntry = Extract<DayEntry, { kind: 'block' }>;
 
 /** What a running block shows. */
 interface Running extends Progress {
@@ -62,7 +63,8 @@ interface Running extends Progress {
 export class Focus {
   private readonly store = inject(LocalStore);
   private readonly sync = inject(SyncService);
-  private readonly toasts = inject(Toasts);
+  private readonly acts = inject(BlockActs);
+  private readonly sheets = inject(BlockSheets);
   private readonly completionToast = inject(CompletionToast);
   private readonly now = inject(NOW);
 
@@ -150,9 +152,9 @@ export class Focus {
     this.picked.set(day === this.today() ? null : day);
   }
 
-  /** What the open card shows, or null when this entry is not running now. A block that is done is over. */
+  /** What the open card shows, or null when this entry is not running now. A closed block is over. */
   protected running(entry: BlockEntry): Running | null {
-    if (entry.status === 'DONE' || this.day() !== this.today()) {
+    if (entry.status !== 'OPEN' || this.day() !== this.today()) {
       return null;
     }
     const progress = progressOf(entry.block, this.minute());
@@ -176,15 +178,21 @@ export class Focus {
     return count === 0 ? null : tasksDoneLabel(count);
   }
 
-  /** Ticks off a block, and none of its tasks. */
-  protected finish({ block, topic }: BlockEntry): Promise<void> {
-    return this.once(block.id, async () => {
-      const record = (change: FocusChange) =>
-        this.sync.recordFocusChange({ change, topic: topic.name, day: block.day });
-      const done = doneChange(block.id, this.now());
-      await record(done);
-      this.toasts.offerUndo(`Done — ${topic.name}`, () => record(undoChange(done, this.now())));
-    });
+  /** What happened to a block besides being done, in words. */
+  protected notes(entry: BlockEntry): readonly string[] {
+    return [
+      ...(entry.moved ? ['moved'] : []),
+      ...(isMissed(entry, this.today()) ? ['missed'] : []),
+      ...(entry.reason === null ? [] : [REASON_LABELS[entry.reason].toLowerCase()]),
+    ];
+  }
+
+  protected open({ block }: BlockEntry): void {
+    this.sheets.open(block.id);
+  }
+
+  protected finish(entry: BlockEntry): Promise<void> {
+    return this.once(entry.block.id, () => this.acts.finish(entry));
   }
 
   /** Completes a task today, and leaves its block open. */

@@ -12,14 +12,23 @@ fixture.**
 ```jsonc
 {
   "rule": "the one sentence this fixture exists to pin",
-  "changes": [ { "id": "…", "blockId": "…", "dateTime": "…Z", "status": "DONE", "voids": null } ],
-  "expected": { "status": "OPEN" }
+  "changes": [
+    {
+      "id": "…", "blockId": "…", "dateTime": "…Z",
+      "status": "NOT_DONE", "reason": "FAMILY",
+      "day": null, "start": null,
+      "voids": null
+    }
+  ],
+  "expected": { "status": "NOT_DONE", "reason": "FAMILY", "day": null, "start": null }
 }
 ```
 
 - `changes` are all for one block, in the order they arrive. Both suites also apply them reversed and
   rotated, and expect the same answer.
-- A change sets the `status`, or it `voids` another change. Never both.
+- A change sets the `status`, or the `day` and `start`, or both. Or it `voids` another change, and then
+  it sets nothing. A `reason` needs the status `NOT_DONE`.
+- An expected `day` and `start` of null mean that the block is where it was planned.
 
 Adding a file adds a test on both sides. Both suites fail when they find no files.
 

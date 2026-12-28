@@ -1,6 +1,7 @@
 import { bucketOf } from '../domain/buckets';
 import { daysUntil, dueIn, IsoDate, today } from '../domain/dates';
-import { WEEKDAYS } from '../domain/focus';
+import { weekdayIndex, WEEKDAYS } from '../domain/focus';
+import { NotDoneReason } from '../domain/focus-changes';
 import { Importance, Task } from '../domain/task';
 
 /**
@@ -102,6 +103,17 @@ export function durationLabel(minutes: number): string {
   }
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+/** `Friday 20:30`, for a moment in the week on screen. */
+export function momentLabel(day: IsoDate, start: string): string {
+  return `${weekdayName(weekdayIndex(day))} ${start}`;
+}
+
+export const REASON_LABELS: Record<NotDoneReason, string> = {
+  FAMILY: 'Family',
+  SOMETHING_ELSE: 'Something else',
+  NOT_IN_THE_MOOD: 'Not in the mood',
+};
 
 /** `Monday` for 0. */
 export function weekdayName(index: number): string {

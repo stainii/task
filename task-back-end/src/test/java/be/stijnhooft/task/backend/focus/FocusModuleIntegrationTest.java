@@ -2,10 +2,14 @@ package be.stijnhooft.task.backend.focus;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.TestClock;
+import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
+import be.stijnhooft.task.backend.focus.domain.BlockOutcome;
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
+import be.stijnhooft.task.backend.focus.domain.NotDoneReason;
 import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
@@ -14,6 +18,7 @@ import be.stijnhooft.task.backend.focus.service.FocusPlanner;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -54,6 +59,9 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     @Autowired
     private FixedHoursRepository fixedHoursRepository;
+
+    @Autowired
+    private AllowedMomentRepository allowedMomentRepository;
 
     @Autowired
     private FocusBlockRepository blockRepository;
@@ -134,6 +142,8 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         var topic = topicRepository.save(topic(at(MONDAY, "18:00"), labelled(SATURDAY, "Saturday afternoon", "13:30")));
         var hours = fixedHoursRepository.save(new FixedHours(
                 UUID.randomUUID(), DayOfWeek.TUESDAY, LocalTime.of(9, 0), LocalTime.of(17, 30), "Work", 0));
+        var moment = allowedMomentRepository.save(new AllowedMoment(
+                UUID.randomUUID(), DayOfWeek.THURSDAY, LocalTime.of(20, 30), topic.id(), 60, true, false, 0));
         focusPlanner.plan();
         var monday = LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(MONDAY));
 
@@ -150,6 +160,13 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         body.jsonPath("$.topics[?(@.id=='%s')].context".formatted(topic.id())).isEqualTo("Piano")
                 .jsonPath("$.topics[?(@.id=='%s')].shows".formatted(topic.id())).isEqualTo("CONTEXT")
                 .jsonPath("$.fixedHours[?(@.id=='%s')].from".formatted(hours.id())).isEqualTo("09:00")
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].weekday".formatted(moment.id())).isEqualTo("THURSDAY")
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].start".formatted(moment.id())).isEqualTo("20:30")
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].topicId".formatted(moment.id()))
+                .isEqualTo(topic.id().toString())
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].maxMinutes".formatted(moment.id())).isEqualTo(60)
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].costsFreeTime".formatted(moment.id())).isEqualTo(true)
+                .jsonPath("$.allowedMoments[?(@.id=='%s')].duringFixedHours".formatted(moment.id())).isEqualTo(false)
                 .jsonPath("$.blocks[?(@.topicId=='%s' && @.day=='%s')].start".formatted(topic.id(), monday))
                 .isEqualTo("18:00")
                 .jsonPath("$.blocks[?(@.topicId=='%s' && @.day=='%s')].reminder"
@@ -189,6 +206,45 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(statusOf(block)).isEqualTo(BlockStatus.OPEN);
     }
 
+    @Test
+    void aBlockIsNotDoneForAReasonAndThenMoved() {
+        var block = plannedBlock();
+        var skipped = change(block.id(), "NOT_DONE", null);
+        skipped.put("reason", "FAMILY");
+        send(skipped).expectStatus().isOk();
+        assertThat(outcomeOf(block)).isEqualTo(
+                new BlockOutcome(BlockStatus.NOT_DONE, NotDoneReason.FAMILY, null, null));
+
+        var sunday = block.day().plusDays(6);
+        var moved = move(block, sunday, "20:30");
+        moved.put("status", "OPEN");
+        moved.put("dateTime", "2026-05-13T19:00:00Z");
+        send(moved).expectStatus().isOk();
+
+        assertThat(outcomeOf(block)).isEqualTo(
+                new BlockOutcome(BlockStatus.OPEN, null, sunday, LocalTime.of(20, 30)));
+        weeks().jsonPath(changesOf(block) + ".reason").value(reasons ->
+                        assertThat(reasons.toString()).contains("FAMILY"))
+                .jsonPath("$.changes[?(@.id=='%s')].day".formatted(moved.get("id"))).isEqualTo(sunday.toString())
+                .jsonPath("$.changes[?(@.id=='%s')].start".formatted(moved.get("id"))).isEqualTo("20:30");
+    }
+
+    /// The block is planned on a Monday, and lasts 45 minutes.
+    @ParameterizedTest
+    @CsvSource({
+            "-1, 18:00, 400",
+            " 0, 23:15, 200",
+            " 0, 23:16, 400",
+            " 6, 18:00, 200",
+            " 7, 18:00, 400"})
+    void aBlockStaysInItsWeekAndEndsBeforeMidnight(int daysLater, String start, int status) {
+        var block = plannedBlock();
+
+        send(move(block, block.day().plusDays(daysLater), start)).expectStatus().isEqualTo(status);
+
+        assertThat(changeRepository.findByBlockIds(List.of(block.id()))).hasSize(status == 200 ? 1 : 0);
+    }
+
     /// The answer to the first attempt got lost, so the client sends it again.
     @Test
     void aRepeatedChangeHasNoEffect() {
@@ -217,6 +273,11 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         send(change(block.id(), null, null)).expectStatus().isBadRequest();
         send(change(block.id(), "DONE", UUID.randomUUID())).expectStatus().isBadRequest();
         send(change(block.id(), "SOMETHING_ELSE", null)).expectStatus().isBadRequest();
+        send(with(change(block.id(), "DONE", null), "reason", "FAMILY")).expectStatus().isBadRequest();
+        send(with(change(block.id(), "NOT_DONE", null), "reason", "BORED")).expectStatus().isBadRequest();
+        send(with(change(block.id(), null, null), "day", block.day())).expectStatus().isBadRequest();
+        send(with(change(block.id(), null, null), "start", "18:00")).expectStatus().isBadRequest();
+        send(with(move(block, block.day(), "18:00"), "voids", UUID.randomUUID())).expectStatus().isBadRequest();
         send(withoutTime).expectStatus().isBadRequest();
 
         assertThat(changeRepository.findByBlockIds(List.of(block.id()))).isEmpty();
@@ -237,7 +298,20 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
     }
 
     private BlockStatus statusOf(FocusBlock block) {
-        return BlockStatus.after(changeRepository.findByBlockIds(List.of(block.id())));
+        return outcomeOf(block).status();
+    }
+
+    private BlockOutcome outcomeOf(FocusBlock block) {
+        return BlockOutcome.after(changeRepository.findByBlockIds(List.of(block.id())));
+    }
+
+    private static Map<String, Object> move(FocusBlock block, LocalDate day, String start) {
+        return with(with(change(block.id(), null, null), "day", day), "start", start);
+    }
+
+    private static Map<String, Object> with(Map<String, Object> change, String field, Object value) {
+        change.put(field, value);
+        return change;
     }
 
     private static Map<String, Object> change(UUID blockId, String status, Object voids) {

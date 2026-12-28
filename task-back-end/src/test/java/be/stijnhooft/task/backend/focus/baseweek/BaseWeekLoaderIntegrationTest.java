@@ -1,8 +1,10 @@
 package be.stijnhooft.task.backend.focus.baseweek;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
+import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.Shows;
 import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
@@ -20,12 +22,16 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import static java.time.DayOfWeek.THURSDAY;
+import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.tuple;
 
 /// The loader asks whether there are topics at all, and the database is shared. So each test empties the
 /// focus tables inside a transaction that is rolled back, and no other test sees it.
@@ -48,6 +54,9 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
     private FixedHoursRepository fixedHoursRepository;
 
     @Autowired
+    private AllowedMomentRepository allowedMomentRepository;
+
+    @Autowired
     private FocusBlockRepository blockRepository;
 
     @Autowired
@@ -56,7 +65,7 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
     @BeforeEach
     void startWithoutABaseWeek() {
         for (var table : List.of(
-                "focus_change", "focus_block", "focus_block_definition", "focus_topic", "focus_fixed_hours")) {
+                "focus_change", "focus_allowed_moment", "focus_block", "focus_block_definition", "focus_topic", "focus_fixed_hours")) {
             jdbcClient.sql("DELETE FROM " + table).update();
         }
     }
@@ -71,6 +80,13 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(topics).allMatch(Topic::active);
         assertThat(fixedHoursRepository.count()).isEqualTo(4);
         assertThat(plannedBlocks()).isEqualTo(14);
+        assertThat(allowedMomentRepository.findAll())
+                .extracting(AllowedMoment::weekday, AllowedMoment::startTime, AllowedMoment::topicId,
+                        AllowedMoment::maxMinutes, AllowedMoment::costsFreeTime, AllowedMoment::duringFixedHours)
+                .contains(
+                        tuple(WEDNESDAY, LocalTime.of(11, 30), topics.get(1).id(), 40, false, true),
+                        tuple(THURSDAY, LocalTime.of(20, 30), null, null, true, false))
+                .hasSize(4);
 
         assertThatIllegalStateException().isThrownBy(() -> loader.load(EXAMPLE));
         assertThat(topicRepository.findAllByOrderByPriority()).isEqualTo(topics);
@@ -91,6 +107,9 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
             "minutes": 40, "start": "07:15"        | "minutes": 40, "start": "07:15", "reminder": "07:00" | topics[1].blocks[0].reminderOnlyWithLabel
             "minutes": 40, "start": "07:15"        | "minutes": 40, "start": "23:30"              | topics[1].blocks[0].withinOneDay
             "from": "10:00", "to": "12:30"         | "from": "12:30", "to": "10:00"               | fixedHours[2].inOrder
+            "topic": "Running"                     | "topic": "Runing"                            | everyMomentForAKnownTopic
+            "name": "Running"                      | "name": "Piano"                              | eachTopicNamedOnce
+            "maxMinutes": 40                       | "maxMinutes": 0                              | allowedMoments[0].maxMinutes
             """, quoteCharacter = '\'')
     void anUnusableFileIsRefusedWholeWithoutQuotingIt(String original, String broken, String where) throws IOException {
         var example = Files.readString(EXAMPLE);

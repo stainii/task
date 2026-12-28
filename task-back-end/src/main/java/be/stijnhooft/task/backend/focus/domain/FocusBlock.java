@@ -1,9 +1,12 @@
 package be.stijnhooft.task.backend.focus.domain;
 
+import be.stijnhooft.task.backend.focus.exception.InvalidFocusChangeException;
 import org.jspecify.annotations.Nullable;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 
 /// One dated block, as the server planned it. Its times are local times, not instants.
@@ -16,4 +19,28 @@ public record FocusBlock(
         @Nullable LocalTime startTime,
         @Nullable String label,
         @Nullable LocalTime reminderTime) {
+
+    private static final int MINUTES_PER_DAY = 24 * 60;
+
+    /// Refuses a move out of the week of this block, so that a bad week does not become next week's debt.
+    /// It does not ask whether the moment is free: the user may choose to overlap.
+    ///
+    /// @throws InvalidFocusChangeException when the change moves this block to where it may not be
+    public void check(FocusChange change) {
+        var to = change.day();
+        var start = change.start();
+        if (to == null || start == null) {
+            return;
+        }
+        if (!mondayOf(to).equals(mondayOf(day))) {
+            throw new InvalidFocusChangeException("Focus change " + change.id() + " moves its block to another week.");
+        }
+        if (start.toSecondOfDay() / 60 + minutes > MINUTES_PER_DAY) {
+            throw new InvalidFocusChangeException("Focus change " + change.id() + " moves its block past midnight.");
+        }
+    }
+
+    private static LocalDate mondayOf(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
 }

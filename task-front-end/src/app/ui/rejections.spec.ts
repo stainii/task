@@ -197,4 +197,15 @@ describe('a refused focus change', () => {
     expect(rows[0].why).toContain('removed on another device');
     expect(rows[1].why).toContain('as it was before');
   });
+
+  it.each([
+    [{ status: 'NOT_DONE', reason: 'FAMILY' }, 'marked not done'],
+    [{ status: 'OPEN' }, 'opened again'],
+    [{ status: null, day: '2026-08-14', start: '20:30' }, 'moved'],
+    [{ status: 'OPEN', day: '2026-08-14', start: '20:30' }, 'moved'],
+  ] as const)('says for %o that it was %s', (fields, act) => {
+    const queued = aQueuedChange({ change: aChange(fields) });
+
+    expect(focusChangeRows([{ ...queued, status: 400 }], NOW)[0].act).toBe(act);
+  });
 });

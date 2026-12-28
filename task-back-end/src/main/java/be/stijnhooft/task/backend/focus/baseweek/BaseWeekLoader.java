@@ -1,8 +1,10 @@
 package be.stijnhooft.task.backend.focus.baseweek;
 
+import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
 import be.stijnhooft.task.backend.focus.service.FocusPlanner;
@@ -17,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -32,6 +35,7 @@ class BaseWeekLoader {
 
     private final TopicRepository topicRepository;
     private final FixedHoursRepository fixedHoursRepository;
+    private final AllowedMomentRepository allowedMomentRepository;
     private final FocusPlanner focusPlanner;
     private final Validator validator;
 
@@ -50,6 +54,10 @@ class BaseWeekLoader {
         }
         topicRepository.saveAll(topics);
         fixedHoursRepository.saveAll(file.fixedHours().stream().map(BaseWeekLoader::fixedHours).toList());
+        var topicIds = topics.stream().collect(Collectors.toMap(Topic::name, Topic::id));
+        allowedMomentRepository.saveAll(file.allowedMoments().stream()
+                .map(entry -> allowedMoment(entry, topicIds))
+                .toList());
         focusPlanner.plan();
     }
 
@@ -89,5 +97,11 @@ class BaseWeekLoader {
 
     private static FixedHours fixedHours(BaseWeekFile.FixedHoursEntry entry) {
         return new FixedHours(UUID.randomUUID(), entry.weekday(), entry.from(), entry.to(), entry.name(), 0);
+    }
+
+    private static AllowedMoment allowedMoment(BaseWeekFile.AllowedMomentEntry entry, Map<String, UUID> topicIds) {
+        return new AllowedMoment(UUID.randomUUID(), entry.weekday(), entry.start(),
+                entry.topic() == null ? null : topicIds.get(entry.topic()), entry.maxMinutes(),
+                Boolean.TRUE.equals(entry.costsFreeTime()), Boolean.TRUE.equals(entry.duringFixedHours()), 0);
     }
 }

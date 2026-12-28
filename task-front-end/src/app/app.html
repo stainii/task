@@ -134,6 +134,7 @@
     <app-undo-toast
       [what]="completion.what"
       [correction]="completion.correction ?? null"
+      [offer]="completion.offer ?? null"
       (undo)="completion.undo()"
     />
   }
@@ -153,4 +154,9 @@
     (confirmed)="ask.answer($event)"
     (cancelled)="ask.answer(null)"
   />
+}
+
+<!-- What you can do with one focus block. The Focus and the Week screen both open it. -->
+@if (blockShowing(); as blockId) {
+  <app-block-sheet [blockId]="blockId" />
 }

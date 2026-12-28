@@ -2,7 +2,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FocusWeeks } from '../domain/focus';
-import { aQueuedChange, aTopic, someWeeks } from '../domain/focus.mother';
+import { FocusChange } from '../domain/focus-changes';
+import { aChange, aQueuedChange, aTopic, someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
 import { aTemplate } from '../domain/template.mother';
@@ -362,6 +363,19 @@ describe('the local store', () => {
       } as unknown as FocusWeeks);
 
       expect((await store.focusWeeks())?.changes).toEqual([]);
+      expect((await store.focusWeeks())?.allowedMoments).toEqual([]);
+    });
+
+    it('reads changes from before a block could move, stored and queued', async () => {
+      const { id, blockId, dateTime, status, voids } = aChange();
+      const old = { id, blockId, dateTime, status, voids } as FocusChange;
+      await store.replaceFocusWeeks(someWeeks({ changes: [old] }));
+      await store.recordFocusChange(aQueuedChange({ change: { ...old, id: 'queued' } }));
+
+      expect((await store.focusWeeks())?.changes).toEqual([
+        { ...old, reason: null, day: null, start: null },
+        { ...old, id: 'queued', reason: null, day: null, start: null },
+      ]);
     });
   });
 

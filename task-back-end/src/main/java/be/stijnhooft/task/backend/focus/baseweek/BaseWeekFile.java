@@ -13,21 +13,40 @@ import org.jspecify.annotations.Nullable;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.stream.Stream;
 
 /// The file with the first base week. `task-back-end/base-week.example.json` shows its shape.
 ///
 /// The constraints name a place in the file and never its content: the file is the owner's data, and
 /// the message ends up in a log.
 ///
-/// @param topics highest priority first
+/// @param topics         highest priority first
+/// @param allowedMoments where a block may move to. `topic` is the name of a topic in this file
 record BaseWeekFile(
         @NotEmpty List<@NotNull @Valid TopicEntry> topics,
-        @NotNull List<@NotNull @Valid FixedHoursEntry> fixedHours) {
+        @NotNull List<@NotNull @Valid FixedHoursEntry> fixedHours,
+        @NotNull List<@NotNull @Valid AllowedMomentEntry> allowedMoments) {
 
     @AssertTrue(message = "at most one topic may show the rest")
     boolean isOneTopicForTheRest() {
         return topics == null
                 || topics.stream().filter(topic -> topic != null && topic.shows() == Shows.REST).count() <= 1;
+    }
+
+    @AssertTrue(message = "must have different names")
+    boolean isEachTopicNamedOnce() {
+        return topics == null || topicNames().distinct().count() == topicNames().count();
+    }
+
+    @AssertTrue(message = "may name only a topic of this file")
+    boolean isEveryMomentForAKnownTopic() {
+        return topics == null || allowedMoments == null || allowedMoments.stream()
+                .filter(moment -> moment != null && moment.topic() != null)
+                .allMatch(moment -> topicNames().anyMatch(name -> name.equals(moment.topic())));
+    }
+
+    private Stream<String> topicNames() {
+        return topics.stream().filter(topic -> topic != null && topic.name() != null).map(TopicEntry::name);
     }
 
     record TopicEntry(
@@ -77,5 +96,14 @@ record BaseWeekFile(
         boolean isInOrder() {
             return from == null || to == null || to.isAfter(from);
         }
+    }
+
+    record AllowedMomentEntry(
+            @NotNull DayOfWeek weekday,
+            @NotNull LocalTime start,
+            @Nullable String topic,
+            @Nullable @Positive Integer maxMinutes,
+            @Nullable Boolean costsFreeTime,
+            @Nullable Boolean duringFixedHours) {
     }
 }

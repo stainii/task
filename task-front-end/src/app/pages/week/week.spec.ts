@@ -19,6 +19,7 @@ import { FocusApi } from '../../sync/focus-api';
 import { SyncApi } from '../../sync/sync-api';
 import { SyncService } from '../../sync/sync';
 import { radio } from '../../testing';
+import { BlockSheets } from '../../ui/block-sheets';
 import { Week } from './week';
 
 /** The screen over the real store, without a connection. Whether it fits is the end-to-end suite's. */
@@ -184,6 +185,48 @@ describe('the Week screen', () => {
       'Piano no blocks',
     ]);
     expect(spoken('[role=cell] li')).toEqual(['Missed, 18:00']);
+  });
+
+  it('shows a block that is not done with a dash, and a moved one on its new day', async () => {
+    const skipped = aBlock(piano, { day: '2026-05-14' });
+    const moved = aBlock(piano, { day: '2026-05-11' });
+    await render(
+      someWeeks({
+        topics: [piano],
+        blocks: [skipped, moved],
+        changes: [
+          aChange({ blockId: skipped.id, status: 'NOT_DONE', reason: 'FAMILY' }),
+          aChange({ blockId: moved.id, status: null, day: '2026-05-16', start: '10:00' }),
+        ],
+      }),
+    );
+
+    expect(spoken('[role=cell]')).toEqual([
+      '',
+      '',
+      '',
+      'Not done, 18:00',
+      '',
+      'Planned, 10:00',
+      '',
+    ]);
+    expect(shown('[role=cell]')).toEqual(['', '', '', '–', '', '10:00', '']);
+    expect(spoken('h2')).toEqual(['0 of 2 blocks done']);
+  });
+
+  it('opens the sheet from the grid and from the hour schedule', async () => {
+    const block = aBlock(piano);
+    const sheets = TestBed.inject(BlockSheets);
+    await render(someWeeks({ topics: [piano], blocks: [block] }));
+
+    element().querySelector<HTMLButtonElement>('[role=cell] button')?.click();
+    expect(sheets.showing()).toBe(block.id);
+
+    sheets.close();
+    toggle()?.click();
+    await fixture.whenStable();
+    element().querySelector<HTMLButtonElement>('.schedule button')?.click();
+    expect(sheets.showing()).toBe(block.id);
   });
 
   it('shows a tick that still waits to be sent', async () => {

@@ -1,0 +1,163 @@
+/* The shape of the date confirm: a sheet on a phone, centred on a desktop. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--app-z-scrim);
+  padding: 0;
+  background: light-dark(rgb(0 0 0 / 32%), rgb(0 0 0 / 56%));
+  border: 0;
+  cursor: default;
+}
+
+.sheet {
+  position: fixed;
+  z-index: var(--app-z-modal);
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 88dvh;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-line);
+  border-radius: 14px 14px 0 0;
+}
+
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.when,
+.note,
+.hint {
+  font-size: 14px;
+  color: var(--app-muted);
+}
+
+.when {
+  overflow-wrap: anywhere;
+}
+
+.state {
+  display: block;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.sheet button,
+.pick select,
+.pick input {
+  min-height: 44px;
+  font: inherit;
+  color: var(--app-ink);
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+}
+
+.sheet button {
+  flex: none;
+  padding: 6px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheet .primary {
+  color: var(--app-bg);
+  background: var(--app-accent);
+  border-color: transparent;
+}
+
+.moments {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.moments button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 10px;
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.moments .first {
+  border-color: var(--app-accent);
+}
+
+.moments .first span:first-child {
+  color: var(--app-accent);
+}
+
+.hint {
+  font-weight: 400;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.pick select,
+.pick input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.refused {
+  font-size: 14px;
+  color: var(--app-overdue);
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sheet .close {
+  margin-top: 6px;
+  color: var(--app-accent);
+  background: none;
+  border-color: transparent;
+}
+
+@media (hover: hover) {
+  .sheet button:not(.primary):hover {
+    background: var(--app-chip);
+  }
+}
+
+@media (min-width: 780px) {
+  .sheet {
+    inset: 50% auto auto 50%;
+    width: min(440px, calc(100% - 48px));
+    padding: 22px;
+    border: 1px solid var(--app-line);
+    border-radius: 14px;
+    transform: translate(-50%, -50%);
+  }
+}
