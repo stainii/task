@@ -1,0 +1,46 @@
+package be.stijnhooft.task.backend.focus.domain;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.MappedCollection;
+import org.springframework.data.relational.core.mapping.Table;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/// Something you want to give time to, with the blocks it gets in the base week.
+///
+/// @param priority  1 is the most important
+/// @param active    a paused topic keeps its blocks, but gets no new ones
+/// @param context   set only when the topic shows the tasks of one context
+/// @param givesWay  whether its blocks may be cleared for a task that is due today
+@Table("focus_topic")
+public record Topic(
+        @Id UUID id,
+        String name,
+        int priority,
+        boolean active,
+        WhenMissed whenMissed,
+        Shows shows,
+        @Nullable String context,
+        boolean givesWay,
+        @MappedCollection(idColumn = "topic_id") Set<BlockDefinition> blockDefinitions,
+        @Version long version) {
+
+    public Topic {
+        blockDefinitions = Set.copyOf(blockDefinitions);
+    }
+
+    /// The blocks this topic gets in the week that starts on the given Monday.
+    public List<FocusBlock> blocksInWeekOf(LocalDate monday) {
+        if (!active) {
+            return List.of();
+        }
+        return blockDefinitions.stream()
+                .map(definition -> definition.blockInWeekOf(monday, id))
+                .toList();
+    }
+}

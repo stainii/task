@@ -3,9 +3,11 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../clock';
+import { someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { LocalStore } from '../store/local-store';
 import { AuthService } from './auth';
+import { FocusApi } from './focus-api';
 import { EVENT_SOURCE } from './stream';
 import { SendResult, SyncApi } from './sync-api';
 import { SyncStatus } from './sync-status';
@@ -49,11 +51,13 @@ describe('the sync service', () => {
   let sent: string[];
   let answer: SendResult;
   let templateFetches: number;
+  let focusFetches: number;
 
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
     sent = [];
     templateFetches = 0;
+    focusFetches = 0;
     answer = { outcome: 'accepted', status: 200 };
 
     TestBed.configureTestingModule({
@@ -78,6 +82,15 @@ describe('the sync service', () => {
             list: () => {
               templateFetches++;
               return Promise.resolve([]);
+            },
+          },
+        },
+        {
+          provide: FocusApi,
+          useValue: {
+            weeks: () => {
+              focusFetches++;
+              return Promise.resolve(someWeeks());
             },
           },
         },
@@ -186,6 +199,23 @@ describe('the sync service', () => {
     // And the radio coming back is reacted to once, wherever the news came from: the template
     // fetch rides the same moment, and a missed event must not cost it for the session.
     await until('The sync service', () => templateFetches > atBoot);
+  });
+
+  it('fetches the focus weeks at start, when the radio returns, and when the app is shown', async () => {
+    expect(focusFetches).toBe(1);
+
+    status.online.set(false);
+    TestBed.tick();
+    status.online.set(true);
+    TestBed.tick();
+    expect(focusFetches).toBe(2);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(focusFetches).toBe(3);
+
+    await sync.stop();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(focusFetches).toBe(3);
   });
 
   it('reports online-but-not-syncing once a reachable-looking server refuses to answer', async () => {

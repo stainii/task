@@ -28,9 +28,9 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 /// Each module still owns its own *when*: `DueCheckSchedule` and `DailyPushSchedule` are unchanged
 /// in every other respect, and neither knows this class exists.
 ///
-/// Two threads, not one: the hourly due check and the 07:30 push can coincide — 07:30 is inside the
-/// hour the tick may run in — and a push waiting on a sweep would arrive at whatever time the sweep
-/// finished.
+/// Three threads, one for each schedule: the hourly due check, the hourly focus planning and the 07:30
+/// push can coincide — 07:30 is inside the hour a tick may run in — and a push waiting on another job
+/// would arrive at whatever time that job finished.
 @Configuration
 @EnableScheduling
 public class SchedulingConfig implements SchedulingConfigurer {
@@ -38,7 +38,7 @@ public class SchedulingConfig implements SchedulingConfigurer {
     @Bean
     public TaskScheduler applicationScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(2);
+        scheduler.setPoolSize(3);
         scheduler.setThreadNamePrefix("scheduled-");
         return scheduler;
     }

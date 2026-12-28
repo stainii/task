@@ -1,0 +1,19 @@
+# The one-off load of the base week (#105). Active only under the `base-week` profile, which the running
+# stack never sets. How to run it: docs/operating-manual.md.
+#
+# Every schedule is off, and the port and the log are its own, for the reasons in
+# application-context-move.yml.
+task:
+  due-check:
+    enabled: false
+  daily-push:
+    enabled: false
+  focus-planning:
+    enabled: false
+
+server:
+  port: 0
+
+logging:
+  file:
+    name: ${LOG_DIR:logs}/base-week.log

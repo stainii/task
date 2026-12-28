@@ -75,12 +75,13 @@
 }
 
 <!--
-  Two destinations, no sidenav, no bottom bar and no rail: the phone and desktop shells differ only
+  A few destinations, no sidenav, no bottom bar and no rail: the phone and desktop shells differ only
   in density (ADR-0006's one continuum, holding at the navigation layer). FE-026's module menu is
   dropped.
 -->
 <nav class="tabs" aria-label="Destinations">
   <a routerLink="/" [class.active]="destination() === 'tasks'">Tasks</a>
+  <a routerLink="/focus" [class.active]="destination() === 'focus'">Focus</a>
   <a routerLink="/templates" [class.active]="destination() === 'templates'">Templates</a>
 </nav>
 

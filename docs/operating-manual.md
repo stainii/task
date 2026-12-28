@@ -167,9 +167,9 @@ must also grant it `task-user`, or it logs in perfectly and gets `403` on every 
 single Spring Boot application, internally divided by Spring Modulith, plus `task-front-end`, an
 Angular PWA. The old `portal` stack it replaces is reference material only.
 
-**Seven modules.**
+**Eight modules.**
 [ADR-0003](adr/0003-two-modules-with-package-visibility-as-the-boundary.md) named four; `notification`,
-`migration` and `contextmove` arrived later with the work that needed them. The authoritative list is always
+`migration`, `contextmove` and `focus` arrived later with the work that needed them. The authoritative list is always
 [`docs/modules/all-docs.adoc`](modules/all-docs.adoc), which is generated:
 
 | Module | Owns | Why it is its own module |
@@ -179,6 +179,7 @@ Angular PWA. The old `portal` stack it replaces is reference material only.
 | `notification` | Web Push subscriptions and the 07:30 push | Talks to the outside world; nothing else may. |
 | `migration` | the portal importer | Exists to be deleted after cutover. |
 | `contextmove` | the one-off command that moves tasks and templates to another context | Writes through `task` and `template`, and belongs to neither. |
+| `focus` | topics, the base week, the focus blocks planned from it | Two aggregates of its own ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)). It depends on no other module. |
 | `config` | `Clock`, security, `/api/config` | The one genuinely app-wide thing. |
 | `goal` | nothing yet | A deliberate empty bookmark ([#4](https://github.com/stainii/task/issues/4)). |
 
@@ -334,6 +335,30 @@ deploy/move-contexts.sh /home/stijn/context-moves.csv --apply    # backs up, mov
 `--apply` stops the back-end while it writes; the script says why. A run that stops halfway is finished
 by running it again. Closed tasks on the list are skipped. An id that does not exist refuses the whole
 list. Delete the list afterwards.
+
+### Loading the base week
+
+A one-off command in the back-end image ([#105](https://github.com/stainii/task/issues/105)). It fills
+the Focus screen with the first topics, blocks and fixed hours. **The file stays outside this
+repository**: it says when someone is not at home. On the box, from `/home/stijn/task`:
+
+```bash
+deploy/load-base-week.sh /home/stijn/base-week.json    # backs up, loads, and plans two weeks
+```
+
+[`task-back-end/base-week.example.json`](../task-back-end/base-week.example.json) shows the shape. The
+order of the topics is their priority, highest first. A block has a `start`, or a `label` with an
+optional `reminder`.
+
+**It loads once.** When a topic exists it refuses, and the first week stays as it is. A file with a
+mistake is refused whole, and the message names the place in the file. Delete the file from the box
+afterwards.
+
+To try it on a laptop, from `task-back-end/`:
+
+```bash
+TASK_BASEWEEK_FILE=base-week.example.json ./mvnw spring-boot:run -Dspring-boot.run.profiles=base-week
+```
 
 ### Putting a fresh copy of portal's data on the box
 

@@ -1,0 +1,7 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`be.stijnhooft.task.backend.focus`
+|Properties
+|* `task.base-week.file` -- `java.nio.file.Path`. the base week to load. It holds the owner's data, so it stays outside this repository
+|===

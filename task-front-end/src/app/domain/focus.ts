@@ -1,0 +1,196 @@
+import { isDue, startedWork } from './bands';
+import { addDays, daysUntil, IsoDate } from './dates';
+import { Task } from './task';
+
+/**
+ * The week of focus blocks, as the server plans it and as a day shows it
+ * ([ADR-0023](../../../../docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)).
+ *
+ * The types are the wire shape of `GET /api/focus-weeks`. A time is a local `HH:mm` and never an
+ * instant, so 18:00 stays 18:00 in a week with a clock change.
+ */
+
+/** Monday first, spelled as the server spells them. */
+export const WEEKDAYS = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+] as const;
+
+export type Weekday = (typeof WEEKDAYS)[number];
+
+export interface Topic {
+  readonly id: string;
+  readonly name: string;
+  /** False when it is paused. */
+  readonly active: boolean;
+  readonly whenMissed: 'RESCHEDULE' | 'LAPSE';
+  /** Which open tasks its blocks show. */
+  readonly shows: 'NONE' | 'CONTEXT' | 'REST';
+  /** Set only when it shows the tasks of one context. */
+  readonly context: string | null;
+  readonly givesWay: boolean;
+}
+
+export interface FixedHours {
+  readonly id: string;
+  readonly weekday: Weekday;
+  readonly from: string;
+  readonly to: string;
+  readonly name: string;
+}
+
+/** Has either a start or a label. Only a label may have a reminder time. */
+export interface FocusBlock {
+  readonly id: string;
+  readonly topicId: string;
+  readonly day: IsoDate;
+  readonly minutes: number;
+  readonly start: string | null;
+  readonly label: string | null;
+  readonly reminder: string | null;
+}
+
+export interface FocusWeeks {
+  /** The first day of the two weeks below. */
+  readonly monday: IsoDate;
+  /** Highest priority first. */
+  readonly topics: readonly Topic[];
+  readonly fixedHours: readonly FixedHours[];
+  readonly blocks: readonly FocusBlock[];
+}
+
+const DAYS_HELD = 14;
+
+/** Whether these weeks say anything about this day. A device that was offline too long holds old ones. */
+export function covers(weeks: FocusWeeks, day: IsoDate): boolean {
+  const offset = daysUntil(weeks.monday, day);
+  return offset >= 0 && offset < DAYS_HELD;
+}
+
+/** The seven days of the week this day is in, Monday first. */
+export function weekOf(day: IsoDate): readonly IsoDate[] {
+  const monday = addDays(day, -weekdayIndex(day));
+  return WEEKDAYS.map((_, index) => addDays(monday, index));
+}
+
+/** 0 for Monday. The first of January 2024 was one. */
+function weekdayIndex(day: IsoDate): number {
+  return ((daysUntil('2024-01-01', day) % 7) + 7) % 7;
+}
+
+/** Minutes since midnight. */
+export type Minute = number;
+
+const END_OF_DAY: Minute = 24 * 60;
+
+export function minuteOf(time: string): Minute {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+/** One line of a day: background, or a block with its topic. */
+export type DayEntry =
+  | { readonly kind: 'fixed'; readonly at: Minute; readonly hours: FixedHours }
+  | {
+      readonly kind: 'block';
+      readonly at: Minute;
+      readonly block: FocusBlock;
+      readonly topic: Topic;
+    };
+
+/** A day from morning to evening. */
+export function dayLine(weeks: FocusWeeks, day: IsoDate): readonly DayEntry[] {
+  const weekday = WEEKDAYS[weekdayIndex(day)];
+  const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
+
+  const entries: DayEntry[] = [];
+  for (const block of weeks.blocks) {
+    const topic = topics.get(block.topicId);
+    if (block.day === day && topic !== undefined) {
+      entries.push({ kind: 'block', at: placeOf(block), block, topic });
+    }
+  }
+  for (const hours of weeks.fixedHours) {
+    if (hours.weekday === weekday) {
+      entries.push({ kind: 'fixed', at: minuteOf(hours.from), hours });
+    }
+  }
+  return entries.sort((a, b) => a.at - b.at || tieBreak(a) - tieBreak(b));
+}
+
+/**
+ * At the same minute, a block without a time comes first: the end of the afternoon is before
+ * whatever starts then. Fixed hours come before a block that starts with them.
+ */
+function tieBreak(entry: DayEntry): number {
+  if (entry.kind === 'fixed') {
+    return 1;
+  }
+  return entry.block.start === null ? 0 : 2;
+}
+
+function placeOf(block: FocusBlock): Minute {
+  const time = block.start ?? block.reminder;
+  return time === null ? endOfDayPart(block.label ?? '') : minuteOf(time);
+}
+
+const DAY_PARTS: readonly { readonly name: RegExp; readonly end: Minute }[] = [
+  { name: /\bmorning\b/i, end: 12 * 60 },
+  { name: /\bafternoon\b/i, end: 18 * 60 },
+];
+
+/** The evening ends with the day, and so does a label that names no part of it. */
+function endOfDayPart(label: string): Minute {
+  return DAY_PARTS.find((part) => part.name.test(label))?.end ?? END_OF_DAY;
+}
+
+/** How far a running block is. */
+export interface Progress {
+  readonly percent: number;
+  readonly minutesLeft: number;
+}
+
+/** Null when the block is not running. A block without a start time never runs. */
+export function progressOf(block: FocusBlock, now: Minute): Progress | null {
+  if (block.start === null) {
+    return null;
+  }
+  const done = now - minuteOf(block.start);
+  if (done < 0 || done >= block.minutes) {
+    return null;
+  }
+  return { percent: Math.round((done / block.minutes) * 100), minutesLeft: block.minutes - done };
+}
+
+/**
+ * The tasks that belong to a block of this topic, in the overview's order.
+ *
+ * The rest leaves out every context that belongs to an active topic, except for tasks that are due.
+ * Without that exception an urgent task would show nowhere on a day its topic has no block.
+ *
+ * `===` is enough to compare contexts: the store gives each one spelling to topics and tasks alike.
+ */
+export function tasksOf(
+  topic: Topic,
+  topics: readonly Topic[],
+  tasks: readonly Task[],
+  today: IsoDate,
+): readonly Task[] {
+  switch (topic.shows) {
+    case 'NONE':
+      return [];
+    case 'CONTEXT':
+      return startedWork(tasks, today).filter((task) => task.context === topic.context);
+    case 'REST': {
+      const linked = new Set(topics.filter((other) => other.active).map((other) => other.context));
+      return startedWork(tasks, today).filter(
+        (task) => !linked.has(task.context) || isDue(task, today),
+      );
+    }
+  }
+}

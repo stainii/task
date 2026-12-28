@@ -1,0 +1,113 @@
+package be.stijnhooft.task.backend.focus.baseweek;
+
+import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
+import be.stijnhooft.task.backend.focus.domain.Shows;
+import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
+import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
+import be.stijnhooft.task.backend.focus.repository.TopicRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+/// The loader asks whether there are topics at all, and the database is shared. So each test empties the
+/// focus tables inside a transaction that is rolled back, and no other test sees it.
+@SpringBootTest
+@Transactional
+class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
+
+    private static final Path EXAMPLE = Path.of("base-week.example.json");
+
+    @TempDir
+    private Path folder;
+
+    @Autowired
+    private BaseWeekLoader loader;
+
+    @Autowired
+    private TopicRepository topicRepository;
+
+    @Autowired
+    private FixedHoursRepository fixedHoursRepository;
+
+    @Autowired
+    private FocusBlockRepository blockRepository;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @BeforeEach
+    void startWithoutABaseWeek() {
+        for (var table : List.of("focus_block", "focus_block_definition", "focus_topic", "focus_fixed_hours")) {
+            jdbcClient.sql("DELETE FROM " + table).update();
+        }
+    }
+
+    @Test
+    void theExampleFileLoadsOnceAndASecondLoadIsRefused() {
+        loader.load(EXAMPLE);
+
+        var topics = topicRepository.findAllByOrderByPriority();
+        assertThat(topics).extracting(Topic::name).containsExactly("Piano", "Running", "Chores");
+        assertThat(topics).extracting(Topic::shows).containsExactly(Shows.CONTEXT, Shows.NONE, Shows.REST);
+        assertThat(topics).allMatch(Topic::active);
+        assertThat(fixedHoursRepository.count()).isEqualTo(4);
+        assertThat(plannedBlocks()).isEqualTo(14);
+
+        assertThatIllegalStateException().isThrownBy(() -> loader.load(EXAMPLE));
+        assertThat(topicRepository.findAllByOrderByPriority()).isEqualTo(topics);
+        assertThat(fixedHoursRepository.count()).isEqualTo(4);
+        assertThat(plannedBlocks()).isEqualTo(14);
+    }
+
+    /// Each row breaks the example in one place. The message says where, and quotes nothing.
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "context": "Piano",                    |                                              | topics[0].contextWhereItBelongs
+            "shows": "NONE"                        | "shows": "REST"                              | at most one topic
+            "shows": "NONE"                        | "shows": "SOME"                              | line 17
+            "givesWay": false                      | "givesway": false                            | line
+            "minutes": 40, "start": "07:15"        | "start": "07:15"                             | topics[1].blocks[0].minutes
+            "minutes": 40, "start": "07:15"        | "minutes": 40                                | topics[1].blocks[0].eitherStartOrLabel
+            "minutes": 40, "start": "07:15"        | "minutes": 40, "start": "07:15", "label": "x" | topics[1].blocks[0].eitherStartOrLabel
+            "minutes": 40, "start": "07:15"        | "minutes": 40, "start": "07:15", "reminder": "07:00" | topics[1].blocks[0].reminderOnlyWithLabel
+            "minutes": 40, "start": "07:15"        | "minutes": 40, "start": "23:30"              | topics[1].blocks[0].withinOneDay
+            "from": "10:00", "to": "12:30"         | "from": "12:30", "to": "10:00"               | fixedHours[2].inOrder
+            """, quoteCharacter = '\'')
+    void anUnusableFileIsRefusedWholeWithoutQuotingIt(String original, String broken, String where) throws IOException {
+        var example = Files.readString(EXAMPLE);
+        assertThat(example).contains(original);
+        var file = Files.writeString(folder.resolve("base-week.json"),
+                example.replaceFirst(Pattern.quote(original), broken == null ? "" : broken));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> loader.load(file))
+                .withMessageContaining(where)
+                .withNoCause()
+                .satisfies(refused -> assertThat(refused.getMessage()).doesNotContain("Piano", "Running", "Market"));
+
+        assertThat(topicRepository.count()).isZero();
+        assertThat(fixedHoursRepository.count()).isZero();
+    }
+
+    private int plannedBlocks() {
+        return blockRepository.findByDayBetween(LocalDate.of(2020, 1, 1), LocalDate.of(2100, 1, 1)).size();
+    }
+}
