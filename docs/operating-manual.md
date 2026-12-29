@@ -366,6 +366,18 @@ the week in the app: **Week → Change the base week**. A week that was loaded b
 file with a mistake is refused whole, and the message names the place in the file. Delete the file from the box
 afterwards.
 
+**Links for a week that is loaded.** The app cannot change links, so the same command adds them
+([#112](https://github.com/stainii/task/issues/112)):
+
+```bash
+deploy/load-base-week.sh /home/stijn/base-week-links.json --links    # backs up, and sets the links
+```
+
+[`task-back-end/base-week-links.example.json`](../task-back-end/base-week-links.example.json) shows the shape. It
+names a block by its topic, its weekday, and its `start` or `label`, exactly as the app has them. Only one block of
+a pair has to name the other. **The file replaces all links**, so it holds every link you want to keep. An empty list
+removes them all. Nothing else changes, and a file with a mistake is refused whole.
+
 To try it on a laptop, from `task-back-end/`:
 
 ```bash

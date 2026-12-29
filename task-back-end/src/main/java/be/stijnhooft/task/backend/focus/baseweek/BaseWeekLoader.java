@@ -28,12 +28,13 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/// Loads the first base week, and plans its blocks. All of it, or nothing.
+/// Loads the first base week, and plans its blocks. Or gives links to the blocks of a week that is loaded already. All
+/// of the file, or nothing.
 @Service
 @RequiredArgsConstructor
 class BaseWeekLoader {
 
-    /// An unknown field is a typing mistake, and the file loads only once.
+    /// An unknown field is a typing mistake.
     private static final JsonMapper MAPPER = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
@@ -52,7 +53,7 @@ class BaseWeekLoader {
             throw new IllegalStateException("There is a base week already. Nothing was loaded.");
         }
 
-        var file = read(path);
+        var file = read(path, BaseWeekFile.class);
         // The ids come first, because a block may name a topic or a block that is further on in the file.
         var topicIds = file.topics().stream()
                 .collect(Collectors.toMap(BaseWeekFile.TopicEntry::name, _ -> UUID.randomUUID()));
@@ -72,15 +73,31 @@ class BaseWeekLoader {
         focusPlanner.plan();
     }
 
-    private BaseWeekFile read(Path path) {
-        BaseWeekFile file;
+    /// Replaces all links of the base week, so a second run with the same file changes nothing. The blocks themselves
+    /// and the plan stay as they are.
+    ///
+    /// @throws IllegalArgumentException when the file is unusable
+    @Transactional
+    public void link(Path path) {
+        var topics = topicRepository.findAllByOrderByPriority().stream().filter(topic -> !topic.removed()).toList();
+        var links = new LinksOfWeek(topics).from(read(path, BaseWeekLinksFile.class));
+        topicRepository.saveAll(topics.stream()
+                .map(topic -> topic.withBlockDefinitions(topic.blockDefinitions().stream()
+                        .map(definition -> definition.withLinks(
+                                links.getOrDefault(definition.id(), BlockLinks.NONE)))
+                        .collect(Collectors.toSet())))
+                .toList());
+    }
+
+    private <T> T read(Path path, Class<T> type) {
+        T file;
         try {
-            file = MAPPER.readValue(path, BaseWeekFile.class);
+            file = MAPPER.readValue(path, type);
         } catch (JacksonException e) {
             // Without the cause, which quotes the file.
             var location = e.getLocation();
             throw new IllegalArgumentException("The base week file cannot be read. Look at line "
-                    + (location == null ? "?" : location.getLineNr()) + ".");
+                    + (location == null ? "?" : location.getLineNr()) + ", or just above it.");
         }
 
         var violations = validator.validate(file);
@@ -93,7 +110,7 @@ class BaseWeekLoader {
         return file;
     }
 
-    private static String describe(ConstraintViolation<BaseWeekFile> violation) {
+    private static String describe(ConstraintViolation<?> violation) {
         return violation.getPropertyPath() + " " + violation.getMessage();
     }
 

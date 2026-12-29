@@ -31,11 +31,13 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static java.time.DayOfWeek.FRIDAY;
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.SUNDAY;
 import static java.time.DayOfWeek.THURSDAY;
+import static java.time.DayOfWeek.TUESDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -49,6 +51,7 @@ import static org.assertj.core.api.Assertions.tuple;
 class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
 
     private static final Path EXAMPLE = Path.of("base-week.example.json");
+    private static final Path LINKS = Path.of("base-week-links.example.json");
 
     @TempDir
     private Path folder;
@@ -150,6 +153,83 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
 
         assertThat(topicRepository.count()).isZero();
         assertThat(fixedHoursRepository.count()).isZero();
+    }
+
+    @Test
+    void linksAreAddedToAWeekThatIsLoadedAndReplaceTheOnesItHad() {
+        loader.load(EXAMPLE);
+        var before = topicRepository.findAllByOrderByPriority();
+
+        loader.link(LINKS);
+        loader.link(LINKS);
+
+        var topics = topicRepository.findAllByOrderByPriority();
+        var tuesday = definitionOf(topics.getFirst(), TUESDAY);
+        var friday = definitionOf(topics.getFirst(), FRIDAY);
+        var monday = definitionOf(topics.get(1), MONDAY);
+        var sunday = definitionOf(topics.get(1), SUNDAY);
+        assertThat(sunday.links()).isEqualTo(
+                new BlockLinks(topics.get(2).id(), Set.of(monday.id(), friday.id()), tuesday.id()));
+        assertThat(tuesday.links()).isEqualTo(new BlockLinks(null, Set.of(), sunday.id()));
+        assertThat(monday.links()).isEqualTo(BlockLinks.NONE);
+        assertThat(friday.links()).isEqualTo(BlockLinks.NONE);
+        assertThat(topics).extracting(BaseWeekLoaderIntegrationTest::withoutLinks)
+                .isEqualTo(before.stream().map(BaseWeekLoaderIntegrationTest::withoutLinks).toList());
+        assertThat(blocksPlannedNextWeek()).isEqualTo(7);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "countsFor": "Chores"   | "countsFor": "Choir"    | links[0].countsFor
+            "countsFor": "Chores"   | "countsFor": "Running"  | links[0].countsFor
+            "topic": "Running"      | "topic": "Runing"       | links[0].block
+            "label": "Sunday morning" | "start": "09:00"      | links[0].block
+            "start": "07:15"        | "start": "07:16"        | links[0].standsInFor
+            "start": "07:15"        | "start": "7"            | line 6
+            "weekday": "TUESDAY"    | "weekday": "THURSDAY"   | links[0].swapsWith
+            "countsFor": "Chores"   | "countFor": "Chores"    | line 11
+            "weekday": "MONDAY", "start": "07:15" | "weekday": "SUNDAY", "label": "Sunday morning" | links[0].standsInFor
+            """, quoteCharacter = '\'')
+    void linksThatAreNotUsableAreRefusedWholeWithoutQuotingThem(String original, String broken, String where)
+            throws IOException {
+        loader.load(EXAMPLE);
+        var before = topicRepository.findAllByOrderByPriority();
+        var example = Files.readString(LINKS);
+        assertThat(example).contains(original);
+        var file = Files.writeString(folder.resolve("links.json"),
+                example.replaceFirst(Pattern.quote(original), broken));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> loader.link(file))
+                .withMessageContaining(where)
+                .withNoCause()
+                .satisfies(refused -> assertThat(refused.getMessage()).doesNotContain("Piano", "Running", "Chores"));
+
+        assertThat(topicRepository.findAllByOrderByPriority()).isEqualTo(before);
+    }
+
+    @Test
+    void aBlockIsNamedOnceAndSwapsWithOneOther() throws IOException {
+        loader.load(EXAMPLE);
+        var sunday = "{\"topic\": \"Running\", \"weekday\": \"SUNDAY\", \"label\": \"Sunday morning\"}";
+        var tuesday = "{\"topic\": \"Piano\", \"weekday\": \"TUESDAY\", \"start\": \"20:00\"}";
+        var friday = "{\"topic\": \"Piano\", \"weekday\": \"FRIDAY\", \"start\": \"20:00\"}";
+        var twice = Files.writeString(folder.resolve("twice.json"), """
+                {"links": [{"block": %s, "countsFor": "Chores"}, {"block": %s, "countsFor": "Piano"}]}
+                """.formatted(sunday, sunday));
+        var twoPairs = Files.writeString(folder.resolve("two-pairs.json"), """
+                {"links": [{"block": %s, "swapsWith": %s}, {"block": %s, "swapsWith": %s}]}
+                """.formatted(sunday, tuesday, friday, sunday));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> loader.link(twice)).withMessageContaining("links[1].block");
+        assertThatIllegalArgumentException().isThrownBy(() -> loader.link(twoPairs))
+                .withMessageContaining("links[1].swapsWith");
+    }
+
+    private static Topic withoutLinks(Topic topic) {
+        return topic.withVersion(0).withBlockDefinitions(topic.blockDefinitions().stream()
+                .map(definition -> definition.withLinks(BlockLinks.NONE))
+                .collect(Collectors.toSet()));
     }
 
     private static BlockDefinition definitionOf(Topic topic, DayOfWeek weekday) {

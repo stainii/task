@@ -57,7 +57,7 @@ export interface BlockDefinition {
 
 /**
  * What the blocks of a definition may do for others. The ids are of topics and definitions, never of dated
- * blocks. Only the file with the first base week sets them.
+ * blocks. The app cannot change them: they come from a file.
  */
 export interface BlockLinks {
   /** Another topic. A block that is done may replace the first open block of that topic. */

@@ -126,7 +126,8 @@ that counts says so. One undo therefore restores both, and there is no half-fini
 A block definition may name three things: another **topic it counts for**, the definitions it may **stand in for**,
 and the one it may **swap with**. The client offers what follows from that, and no rule in code names a topic.
 
-- The links come from the file with the first base week. The app shows them and cannot change them.
+- The links come from the file with the first base week. A one-off command can replace them later. The app shows them
+  and cannot change them.
 - **A save of the base week keeps the links that are stored**, whatever the edit says about them. A link to a topic
   or a block that the edit removes goes with it. Two blocks that are swapped can still go back.
 - *Counts for* replaces the first open block of that topic in the week. A missed block is open, so it can be the
