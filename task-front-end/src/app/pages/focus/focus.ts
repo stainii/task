@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { NOW } from '../../clock';
 import { IsoDate, today } from '../../domain/dates';
+import { Clearing, firstToClear, tasksAskingForTime } from '../../domain/due-today';
 import { blocksToReview, reviewHasStarted } from '../../domain/evening-review';
 import {
   BlockEntry,
@@ -45,9 +46,13 @@ import {
   tasksDoneLabel,
   weekdayName,
 } from '../../ui/wording';
+import { DueToday } from './due-today';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
+
+/** How long the card ignores a tap after it cleared a block. */
+const DOUBLE_TAP_MS = 1_000;
 
 /** What a running block shows. */
 interface Running extends Progress {
@@ -64,7 +69,7 @@ interface Running extends Progress {
 @Component({
   selector: 'app-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BlockIdea, Glyph, GlyphButton, RejectedChanges, RouterLink],
+  imports: [BlockIdea, DueToday, Glyph, GlyphButton, RejectedChanges, RouterLink],
   templateUrl: './focus.html',
   styleUrl: './focus.css',
 })
@@ -79,11 +84,18 @@ export class Focus {
   /** Undefined until the store has answered, so the screen does not claim that nothing is planned. */
   private readonly weeks = signal<FocusWeeks | null | undefined>(undefined);
   private readonly tasks = signal<readonly Task[]>([]);
+  private clearedAt = 0;
+  private readonly dueTodayHiddenOn = signal<IsoDate | null>(null);
 
   private readonly screen = focusScreen(async () => {
-    const [weeks, tasks] = await Promise.all([this.store.focusWeeks(), this.store.tasks()]);
+    const [weeks, tasks, hiddenOn] = await Promise.all([
+      this.store.focusWeeks(),
+      this.store.tasks(),
+      this.store.dueTodayHiddenOn(),
+    ]);
     this.weeks.set(weeks);
     this.tasks.set(tasks);
+    this.dueTodayHiddenOn.set(hiddenOn);
   });
   private readonly today = this.screen.today;
   private readonly minute = this.screen.minute;
@@ -129,6 +141,17 @@ export class Focus {
     const count =
       weeks && reviewHasStarted(this.minute()) ? blocksToReview(weeks, this.today()).length : 0;
     return count === 0 ? null : openBlocksLabel(count);
+  });
+
+  /** The card about tasks that are due today, also while another day is shown. Null when there is no reason for it. */
+  protected readonly dueToday = computed(() => {
+    const weeks = this.weeks();
+    const day = this.today();
+    if (!weeks || whyNoWeek(weeks, day) !== null || this.dueTodayHiddenOn() === day) {
+      return null;
+    }
+    const tasks = tasksAskingForTime(weeks, this.tasks(), day, this.minute());
+    return tasks.length === 0 ? null : { tasks, clearing: firstToClear(weeks, day, this.minute()) };
   });
 
   /** Shown here as well as on the overview: this is where the block turns out to be open again. */
@@ -229,6 +252,20 @@ export class Focus {
 
   protected finish(entry: BlockEntry): Promise<void> {
     return this.screen.once(entry.block.id, () => this.acts.finish(entry));
+  }
+
+  /** The next offer comes in the same place, so the second half of a double tap must not take it. */
+  protected async clear(clearing: Clearing): Promise<void> {
+    const now = this.now().getTime();
+    if (Math.abs(now - this.clearedAt) < DOUBLE_TAP_MS) {
+      return;
+    }
+    this.clearedAt = now;
+    return this.screen.once(clearing.target.block.id, () => this.acts.clear(clearing));
+  }
+
+  protected hideDueToday(): Promise<void> {
+    return this.screen.once('due-today', () => this.store.setDueTodayHiddenOn(this.today()));
   }
 
   /** Completes a task today, and leaves its block open. */

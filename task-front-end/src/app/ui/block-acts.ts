@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { NOW } from '../clock';
 import { replacementsFor } from '../domain/block-links';
 import { IsoDate, today } from '../domain/dates';
+import { Clearing } from '../domain/due-today';
 import { BlockNow, minuteAt } from '../domain/focus';
 import {
   blockChange,
@@ -17,7 +18,7 @@ import { LocalStore } from '../store/local-store';
 import { SyncService } from '../sync/sync';
 import { BlockSheets } from './block-sheets';
 import { Toasts, ToastOffer } from './toasts';
-import { blockName, momentLabel } from './wording';
+import { blockName, freeMomentLabel, momentLabel } from './wording';
 
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
@@ -99,6 +100,17 @@ export class BlockActs {
     );
   }
 
+  /** Makes room for the tasks that are due today, in the way the card said before the tap. */
+  clear({ target, to }: Clearing): Promise<void> {
+    return to === null
+      ? this.act(
+          target,
+          { status: 'NOT_DONE', reason: 'TASKS_DUE_TODAY' },
+          `Not done — ${target.topic.name}`,
+        )
+      : this.move(target, to);
+  }
+
   /** Says that a block will not be done. When its topic wants that, it offers the first free moment. */
   async skip(target: BlockNow, reason: NotDoneReason | null): Promise<void> {
     const fields = { status: 'NOT_DONE', reason } as const;
@@ -110,8 +122,7 @@ export class BlockActs {
     if (free === undefined) {
       return this.act(target, fields, `${said}. No free moment is left this week.`);
     }
-    const cost = free.costsFreeTime ? ', which costs free time' : '';
-    const offered = `First free moment: ${momentLabel(free.day, free.start)}${cost}.`;
+    const offered = `First free moment: ${freeMomentLabel(free)}.`;
     return this.act(target, fields, `${said}. ${offered}`, (skipped) => ({
       label: 'Move there',
       take: () => {

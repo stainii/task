@@ -9,7 +9,9 @@ import {
   WEEKDAYS,
 } from '../domain/focus';
 import { swapPartnerOf } from '../domain/block-links';
-import { NotDoneReason } from '../domain/focus-changes';
+import { Clearing } from '../domain/due-today';
+import { NotDoneReason, PickedReason } from '../domain/focus-changes';
+import { FreeMoment } from '../domain/free-moments';
 import { Importance, Task } from '../domain/task';
 
 /**
@@ -117,6 +119,11 @@ export function momentLabel(day: IsoDate, start: string): string {
   return `${weekdayName(weekdayIndex(day))} ${start}`;
 }
 
+/** `Friday 20:30`, or `Friday 20:30, which costs free time`. */
+export function freeMomentLabel({ day, start, costsFreeTime }: FreeMoment): string {
+  return momentLabel(day, start) + (costsFreeTime ? ', which costs free time' : '');
+}
+
 /** `Friday 20:30`, `Saturday afternoon`, or `Wednesday, after the market` when the label does not name its day. */
 export function blockMoment({ day, start, label }: FocusBlock): string {
   if (start !== null) {
@@ -163,11 +170,32 @@ function whyLeftUndone(now: BlockNow, today: IsoDate): 'missed' | 'not done' | n
   return isMissed(now, today) ? 'missed' : now.status === 'NOT_DONE' ? 'not done' : null;
 }
 
-export const REASON_LABELS: Record<NotDoneReason, string> = {
+/** The reasons to pick from, in the order of their buttons. */
+export const PICKED_REASON_LABELS: Record<PickedReason, string> = {
   FAMILY: 'Family',
   SOMETHING_ELSE: 'Something else',
   NOT_IN_THE_MOOD: 'Not in the mood',
 };
+
+export const REASON_LABELS: Record<NotDoneReason, string> = {
+  ...PICKED_REASON_LABELS,
+  TASKS_DUE_TODAY: 'Tasks due today',
+};
+
+/** `2 tasks are due today`. */
+export function dueTodayLabel(count: number): string {
+  return `${plural(count, 'task')} ${count === 1 ? 'is' : 'are'} due today`;
+}
+
+/** What clearing a block does to it, said before the tap. */
+export function clearingLabel({ target, to }: Clearing): string {
+  if (to !== null) {
+    return `Moves to ${freeMomentLabel(to)}`;
+  }
+  return target.topic.whenMissed === 'LAPSE'
+    ? 'Becomes not done'
+    : 'Becomes not done, because no free moment is left this week';
+}
 
 /** `Monday` for 0. */
 export function weekdayName(index: number): string {

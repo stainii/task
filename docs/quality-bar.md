@@ -175,7 +175,7 @@ need them; swiping and template firing are not covered end to end at all.
 | `expired-token-stalls.spec.ts` | a refused patch stalls and prompts, and survives the redirect to Keycloak and back |
 | `stream-resume.spec.ts` | a stranded device catches up on exactly what it missed — no gap, no duplicate |
 | `focus-tick-offline.spec.ts` | a block ticked off or moved offline leaves its own queue, and reaches a second device that has no stream for it |
-| `week-fits.spec.ts` | the Week screen, the block sheet, the Base week screen, the evening review and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
+| `week-fits.spec.ts` | the Week screen, the block sheet, the Base week screen, the evening review, the card about tasks due today and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
 
 ```bash
 cd task-front-end && npm run e2e

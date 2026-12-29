@@ -16,7 +16,11 @@ export type BlockStatus = 'OPEN' | 'DONE' | 'NOT_DONE';
  */
 export type StatusNow = BlockStatus | 'REPLACED';
 
-export type NotDoneReason = 'FAMILY' | 'SOMETHING_ELSE' | 'NOT_IN_THE_MOOD';
+/** The reasons the user can pick for a block that is not done. */
+export type PickedReason = 'FAMILY' | 'SOMETHING_ELSE' | 'NOT_IN_THE_MOOD';
+
+/** The last one is given by the card about tasks that are due today, and by nothing else. */
+export type NotDoneReason = PickedReason | 'TASKS_DUE_TODAY';
 
 /** What a change sets on its block, and what a block looks like with all its changes applied. */
 interface Fields<Status> {

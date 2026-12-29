@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 13px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-accent);
+  border-radius: 10px;
+}
+
+h2,
+.note,
+ul {
+  margin: 0;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+.note {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  border-top: 1px solid var(--app-line);
+}
+
+.task {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clear {
+  display: grid;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.not-now {
+  color: var(--app-accent);
+  background: none;
+  border-color: transparent;
+}

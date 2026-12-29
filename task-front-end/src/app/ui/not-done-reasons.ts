@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 
-import { NotDoneReason } from '../domain/focus-changes';
-import { REASON_LABELS } from './wording';
+import { PickedReason } from '../domain/focus-changes';
+import { PICKED_REASON_LABELS } from './wording';
 
 /** One tap says that a block will not be done, and why. The reason is optional. */
 @Component({
@@ -17,7 +17,10 @@ import { REASON_LABELS } from './wording';
 })
 export class NotDoneReasons {
   /** Null when no reason was given. */
-  readonly skipped = output<NotDoneReason | null>();
+  readonly skipped = output<PickedReason | null>();
 
-  protected readonly reasons = Object.entries(REASON_LABELS) as readonly [NotDoneReason, string][];
+  protected readonly reasons = Object.entries(PICKED_REASON_LABELS) as readonly [
+    PickedReason,
+    string,
+  ][];
 }

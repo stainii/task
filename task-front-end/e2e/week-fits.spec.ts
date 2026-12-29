@@ -1,9 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { SYNCED } from './app';
+import { capture, openApp, SYNCED, uniqueName } from './app';
 
 /**
- * **The Week screen, the block sheet, the Base week screen and the evening review fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ * **The Week screen, the block sheet, the Base week screen, the evening review and the card about tasks due today fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
  *
  * This is geometry, so only a real browser can see it. The week comes from this file and not from the
  * server: the example base week has no long names, and no two blocks of one topic on one day. The service
@@ -84,6 +84,33 @@ test('the evening review fits at 340px, and so does the banner that opens it', a
   // The two of today with only a label are not asked about.
   await expect(page.getByRole('region', { name: /Piano|Photography/ })).toHaveCount(3);
   expect(await sticksOut(page)).toEqual([]);
+});
+
+test('the card about tasks due today fits at 340px, with a block to clear', async ({ page }) => {
+  const json = aFullWeek();
+  const topics = json.topics.map((topic) => ({ ...topic, givesWay: topic.id === 'long' }));
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json: { ...json, topics } }));
+  // The time stands still, and two patches of the same moment have no order. So every act gets its own minute.
+  const morningAt = (minute: number) =>
+    page.clock.setFixedTime(new Date(new Date().setHours(8, minute, 0, 0)));
+  await morningAt(30);
+
+  // The tasks come from the server, so this one is made in the app and completed at the end.
+  const task = uniqueName('Photographyequipmentmaintenance and everything around it');
+  await openApp(page);
+  await capture(page, task);
+  await morningAt(31);
+  await page.locator('.created').getByRole('button', { name: 'due today' }).click();
+
+  await page.getByRole('link', { name: 'Focus' }).click();
+  const card = page.locator('app-due-today');
+  await expect(card.getByText(task)).toBeVisible(SYNCED);
+  await expect(card.getByRole('button', { name: /^Clear Photography/ })).toBeVisible();
+  expect(await sticksOut(page)).toEqual([]);
+
+  await morningAt(32);
+  await card.getByRole('button', { name: `Complete: ${task}` }).click();
+  await expect(card.getByText(task)).toBeHidden();
 });
 
 /** What is wider than its box or than the screen. A name in the schedule may be cut off. */
