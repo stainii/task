@@ -18,7 +18,7 @@ import {
  */
 
 /** What a week says about a block. *Missed* is an open block whose day is over; nothing stores it. */
-export type BlockState = 'DONE' | 'NOT_DONE' | 'MISSED' | 'PLANNED';
+export type BlockState = 'DONE' | 'REPLACED' | 'NOT_DONE' | 'MISSED' | 'PLANNED';
 
 export interface WeekBlock {
   readonly block: FocusBlock;
@@ -54,7 +54,7 @@ export function weekRows(
     const blocks = own.flatMap((day) => day.blocks);
     return {
       topic,
-      done: blocks.filter((block) => block.state === 'DONE').length,
+      done: blocks.filter(({ state }) => state === 'DONE' || state === 'REPLACED').length,
       planned: blocks.length,
       days: own,
     };

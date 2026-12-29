@@ -5,6 +5,7 @@
     "status": "OPEN",
     "reason": null,
     "day": null,
-    "start": null
+    "start": null,
+    "replaces": null
   }
 }

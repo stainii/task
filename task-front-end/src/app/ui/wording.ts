@@ -1,6 +1,6 @@
 import { bucketOf } from '../domain/buckets';
 import { daysUntil, dueIn, IsoDate, today } from '../domain/dates';
-import { weekdayIndex, WEEKDAYS } from '../domain/focus';
+import { BlockNow, FocusBlock, isMissed, weekdayIndex, WEEKDAYS } from '../domain/focus';
 import { NotDoneReason } from '../domain/focus-changes';
 import { Importance, Task } from '../domain/task';
 
@@ -107,6 +107,26 @@ export function durationLabel(minutes: number): string {
 /** `Friday 20:30`, for a moment in the week on screen. */
 export function momentLabel(day: IsoDate, start: string): string {
   return `${weekdayName(weekdayIndex(day))} ${start}`;
+}
+
+/** `Friday 20:30`, `Saturday afternoon`, or `Wednesday, after the market` when the label does not name its day. */
+export function blockMoment({ day, start, label }: FocusBlock): string {
+  if (start !== null) {
+    return momentLabel(day, start);
+  }
+  const weekday = weekdayName(weekdayIndex(day));
+  const words = label ?? '';
+  return words.toLowerCase().includes(weekday.toLowerCase()) ? words : `${weekday}, ${words}`;
+}
+
+/** What a tap on swap does, said from the first block. It speaks up when one of the two was missed. */
+export function swapLabel(target: BlockNow, partner: BlockNow, today: IsoDate): string {
+  if (isMissed(partner, today)) {
+    return `Do ${partner.topic.name} instead. It was missed on ${weekdayName(weekdayIndex(partner.block.day))}`;
+  }
+  return isMissed(target, today)
+    ? `Do this on ${blockMoment(partner.block)}, instead of ${partner.topic.name}`
+    : `Swap with ${partner.topic.name}, ${blockMoment(partner.block)}`;
 }
 
 export const REASON_LABELS: Record<NotDoneReason, string> = {

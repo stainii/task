@@ -4,11 +4,12 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../../clock';
-import { FocusWeeks } from '../../domain/focus';
+import { FocusWeeks, NO_LINKS } from '../../domain/focus';
 import {
   aBlock,
   aBlockWithoutTime,
   aChange,
+  aDefinition,
   aQueuedChange,
   aTopic,
   someFixedHours,
@@ -423,6 +424,62 @@ describe('the Focus screen', () => {
 
     await pick('Tue');
     expect(texts('.block')).toEqual(['18:00 Running 1 h · missed Done']);
+  });
+
+  it('counts a replaced block as done, and says that it was replaced', async () => {
+    const replaced = aBlock(piano, { start: '07:15' });
+    const other = aBlock(running);
+    const changes = [aChange({ blockId: other.id, replaces: replaced.id })];
+    await render(someWeeks({ topics, blocks: [replaced, other], changes }));
+
+    expect(texts('.block.done')).toEqual(['07:15 Piano 1 h Replaced', '18:00 Running 1 h Done']);
+    expect(texts('.counts li')).toEqual(['Piano 1 of 1', 'Running 1 of 1']);
+  });
+
+  it('asks nothing about a replaced block from 21:00', async () => {
+    now = at('21:00');
+    const replaced = aBlock(piano);
+    const other = aBlock(running, { start: '07:15' });
+    const changes = [aChange({ blockId: other.id, replaces: replaced.id })];
+    await render(someWeeks({ topics, blocks: [replaced, other], changes }));
+
+    expect(texts('.review')).toEqual([]);
+  });
+
+  it('asks which of a pair to do when the first one was missed, and swaps with one tap', async () => {
+    const pairOf = (id: string, swapsWith: string) => [
+      aDefinition({ id, links: { ...NO_LINKS, swapsWith } }),
+    ];
+    const pair = [
+      { ...piano, definitions: pairOf('piano', 'running') },
+      { ...running, definitions: pairOf('running', 'piano') },
+    ];
+    const missed = aBlock(piano, { definitionId: 'piano', day: '2026-05-12' });
+    const tonight = aBlock(running, { definitionId: 'running' });
+    await render(someWeeks({ topics: pair, blocks: [missed, tonight] }));
+    expect(texts('.swap')).toEqual(['Do Piano instead. It was missed on Tuesday']);
+
+    element().querySelector<HTMLButtonElement>('.swap')?.click();
+    await settle();
+
+    expect(texts('.block h3')).toEqual(['Piano']);
+    expect(texts('.when')).toEqual(['1 h · swapped']);
+    expect(texts('.swap')).toEqual(['Do Running instead. It was missed on Tuesday']);
+    await undo();
+    expect(texts('.block h3')).toEqual(['Running']);
+  });
+
+  it('shows an idea in the running block, and all day in one without a time', async () => {
+    now = at('18:10');
+    const withIdea = { ...piano, ideas: ['Scales'] };
+    const running = aBlock(withIdea);
+    const later = aBlock(withIdea, { start: '20:00' });
+    const allDay = aBlockWithoutTime(withIdea, 'Some time today');
+    await render(someWeeks({ topics: [withIdea], blocks: [running, later, allDay] }));
+
+    expect(texts('app-block-idea p')).toHaveLength(2);
+    await moveTo(at('19:30'));
+    expect(texts('app-block-idea p')).toHaveLength(1);
   });
 
   describe('ticking off a task in a block', () => {

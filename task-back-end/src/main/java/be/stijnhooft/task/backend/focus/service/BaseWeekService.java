@@ -1,6 +1,8 @@
 package be.stijnhooft.task.backend.focus.service;
 
 import be.stijnhooft.task.backend.focus.domain.BaseWeek;
+import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
+import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.PlanChange;
 import be.stijnhooft.task.backend.focus.domain.Shows;
 import be.stijnhooft.task.backend.focus.domain.Topic;
@@ -13,6 +15,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -58,7 +61,7 @@ public class BaseWeekService {
         var removed = stored.values().stream()
                 .filter(topic -> !topic.removed() && !kept.contains(topic.id()))
                 .map(Topic::remove);
-        var topics = edited.topics().stream()
+        var topics = withLinksOf(stored.values(), edited.topics())
                 .map(topic -> stored.containsKey(topic.id())
                         ? topic.withVersion(stored.get(topic.id()).version())
                         : topic);
@@ -79,6 +82,22 @@ public class BaseWeekService {
         fixedHoursRepository.saveAll(edited.fixedHours());
 
         focusPlanner.plan();
+    }
+
+    /// An edit cannot change the links between blocks, so each block keeps the ones it had. A link to something that
+    /// this edit removes goes with it.
+    private static Stream<Topic> withLinksOf(Collection<Topic> stored, List<Topic> edited) {
+        var links = definitionsOf(stored).collect(Collectors.toMap(BlockDefinition::id, BlockDefinition::links));
+        var topicIds = edited.stream().map(Topic::id).collect(Collectors.toSet());
+        var definitionIds = definitionsOf(edited).map(BlockDefinition::id).collect(Collectors.toSet());
+        return edited.stream().map(topic -> topic.withBlockDefinitions(topic.blockDefinitions().stream()
+                .map(definition -> definition.withLinks(links.getOrDefault(definition.id(), BlockLinks.NONE)
+                        .among(topicIds, definitionIds)))
+                .collect(Collectors.toSet())));
+    }
+
+    private static Stream<BlockDefinition> definitionsOf(Collection<Topic> topics) {
+        return topics.stream().flatMap(topic -> topic.blockDefinitions().stream());
     }
 
     private static boolean takesTheRest(Topic topic) {

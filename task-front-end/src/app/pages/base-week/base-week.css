@@ -144,6 +144,21 @@ fieldset {
   background: none;
 }
 
+.link {
+  overflow-wrap: anywhere;
+}
+
+.ideas {
+  display: grid;
+  gap: 8px;
+}
+
+.ideas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
 .field {
   display: grid;
   align-content: end;
@@ -155,6 +170,7 @@ fieldset {
   color: var(--app-muted);
 }
 
+.ideas input,
 .field input,
 .field select {
   width: 100%;

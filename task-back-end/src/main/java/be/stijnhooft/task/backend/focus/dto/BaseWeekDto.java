@@ -3,6 +3,7 @@ package be.stijnhooft.task.backend.focus.dto;
 import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.BaseWeek;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
+import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.Shows;
 import be.stijnhooft.task.backend.focus.domain.Topic;
@@ -55,6 +56,7 @@ public record BaseWeekDto(
 
     /// @param removed     only the server sets it. An edit removes a topic by leaving it out
     /// @param definitions its blocks in the base week
+    /// @param ideas       what to do in a block. A block shows one of them
     public record TopicDto(
             @NotNull UUID id,
             @NotBlank String name,
@@ -64,11 +66,12 @@ public record BaseWeekDto(
             @NotNull Shows shows,
             @Nullable String context,
             boolean givesWay,
+            @NotNull List<@NotBlank String> ideas,
             @NotNull List<@NotNull @Valid BlockDefinitionDto> definitions) implements BaseWeekRules.OfTopic {
 
         public static TopicDto of(Topic topic) {
             return new TopicDto(topic.id(), topic.name(), topic.active(), topic.removed(), topic.whenMissed(),
-                    topic.shows(), topic.context(), topic.givesWay(),
+                    topic.shows(), topic.context(), topic.givesWay(), topic.ideas(),
                     topic.blockDefinitions().stream()
                             // A set has no order of its own, and the answer should not differ between two fetches.
                             .sorted(Comparator.comparing(BlockDefinition::id))
@@ -77,26 +80,29 @@ public record BaseWeekDto(
         }
 
         Topic toDomain(int priority) {
-            return new Topic(id, name, priority, active, false, whenMissed, shows, context, givesWay,
+            return new Topic(id, name, priority, active, false, whenMissed, shows, context, givesWay, ideas,
                     definitions.stream().map(BlockDefinitionDto::toDomain).collect(Collectors.toSet()), 0);
         }
     }
 
+    /// @param links read-only. The server keeps the links it has, whatever an edit says about them
     public record BlockDefinitionDto(
             @NotNull UUID id,
             @NotNull DayOfWeek weekday,
             @NotNull @Positive Integer minutes,
             @JsonFormat(pattern = HOUR_AND_MINUTE) @Nullable LocalTime start,
             @Nullable String label,
-            @JsonFormat(pattern = HOUR_AND_MINUTE) @Nullable LocalTime reminder) implements BaseWeekRules.OfBlock {
+            @JsonFormat(pattern = HOUR_AND_MINUTE) @Nullable LocalTime reminder,
+            @Nullable BlockLinks links) implements BaseWeekRules.OfBlock {
 
         static BlockDefinitionDto of(BlockDefinition definition) {
             return new BlockDefinitionDto(definition.id(), definition.weekday(), definition.minutes(),
-                    definition.startTime(), definition.label(), definition.reminderTime());
+                    definition.startTime(), definition.label(), definition.reminderTime(),
+                    definition.links());
         }
 
         BlockDefinition toDomain() {
-            return new BlockDefinition(id, weekday, minutes, start, label, reminder);
+            return new BlockDefinition(id, weekday, minutes, start, label, reminder, BlockLinks.NONE);
         }
     }
 

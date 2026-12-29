@@ -30,6 +30,16 @@ test('the week fits at 340px, with a block sheet or the hour schedule open as we
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 
+  // A block on Sunday, so its pair is not over on any day of the week.
+  await page.getByRole('cell').nth(6).getByRole('button').first().click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: /counts for Photography/ })).toBeVisible();
+  await expect(sheet.getByRole('group', { name: 'Done, in place of' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Swap for this week' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Another idea' })).toBeVisible();
+  expect(await sticksOut(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
   await page.getByRole('button', { name: 'Show the hour schedule' }).click();
   await expect(page.getByRole('region', { name: 'Hour schedule' })).toBeVisible();
   expect(await sticksOut(page)).toEqual([]);
@@ -112,13 +122,15 @@ function aFullWeek() {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   };
 
-  const aDefinition = (start: string | null, label: string | null) => ({
-    id: crypto.randomUUID(),
+  const links = { countsFor: 'long', standsInFor: ['long 0 null'], swapsWith: 'long 0 20:15' };
+  const aDefinition = (id: string, start: string | null, label: string | null) => ({
+    id,
     weekday: 'WEDNESDAY',
     minutes: 45,
     start,
     label,
     reminder: null,
+    links,
   });
   const topic = (id: string, name: string, active = true) => ({
     id,
@@ -128,14 +140,17 @@ function aFullWeek() {
     shows: 'NONE',
     context: null,
     givesWay: false,
+    ideas: ['Photographyequipmentmaintenance, and everything around it', 'Something short'],
     removed: false,
     definitions: [
-      aDefinition('20:15', null),
-      aDefinition(null, 'Wednesday afternoon, after the supermarket'),
+      // The id of a block of Sunday, which is what makes the links meet.
+      aDefinition(`${id} 6 07:15`, '20:15', null),
+      aDefinition(`${id} 0 null`, null, 'Wednesday afternoon, after the supermarket'),
     ],
   });
   const block = (topicId: string, offset: number, start: string | null, label: string | null) => ({
     id: crypto.randomUUID(),
+    definitionId: `${topicId} ${offset} ${start}`,
     topicId,
     day: day(offset),
     minutes: 45,

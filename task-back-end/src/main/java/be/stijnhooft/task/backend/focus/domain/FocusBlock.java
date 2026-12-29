@@ -25,6 +25,11 @@ public record FocusBlock(
 
     private static final int MINUTES_PER_DAY = 24 * 60;
 
+    /// This moment, for the topic of the other block.
+    FocusBlock withTopicOf(FocusBlock other) {
+        return new FocusBlock(id, other.definitionId, other.topicId, day, minutes, startTime, label, reminderTime);
+    }
+
     /// A block without a start time has no moment to start at. So it counts as started when its day is over.
     public boolean hasStartedAt(LocalDateTime now) {
         var today = now.toLocalDate();
@@ -75,6 +80,16 @@ public record FocusBlock(
         }
         if (endOf(start) > MINUTES_PER_DAY) {
             throw new InvalidFocusChangeException("Focus change " + change.id() + " moves its block past midnight.");
+        }
+    }
+
+    /// Refuses a change that names this block and another one, unless they are two blocks of one week.
+    ///
+    /// @throws InvalidFocusChangeException when they are not
+    public void checkOther(FocusChange change, FocusBlock other) {
+        if (other.id.equals(id) || !mondayOf(other.day).equals(mondayOf(day))) {
+            throw new InvalidFocusChangeException(
+                    "Focus change " + change.id() + " must name another block of the same week.");
         }
     }
 

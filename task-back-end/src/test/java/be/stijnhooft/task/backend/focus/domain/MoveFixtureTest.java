@@ -39,7 +39,7 @@ class MoveFixtureTest {
         var block = new FocusBlock(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 fixture.block().day(), fixture.block().minutes(), LocalTime.of(8, 0), null, null);
         var move = new FocusChange(UUID.randomUUID(), block.id(), Instant.EPOCH, null, null,
-                fixture.to().day(), fixture.to().start(), null);
+                fixture.to().day(), fixture.to().start(), null, null, null);
 
         if (fixture.allowed()) {
             assertThatCode(() -> block.checkMove(move)).as(fixture.rule()).doesNotThrowAnyException();

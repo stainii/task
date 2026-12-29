@@ -10,16 +10,32 @@ import {
 } from '@angular/core';
 
 import { IsoDate } from '../domain/dates';
-import { BlockNow, blocksNow, FocusWeeks, isMissed, weekdayIndex } from '../domain/focus';
+import { Replacements, replacementsFor, swapPartnerOf } from '../domain/block-links';
+import {
+  BlockNow,
+  blocksNow,
+  countsAsDone,
+  FocusWeeks,
+  isMissed,
+  weekdayIndex,
+} from '../domain/focus';
 import { NotDoneReason } from '../domain/focus-changes';
 import { daysLeft, FreeMoment, freeMoments, WhyNot, whyNotTo } from '../domain/free-moments';
 import { LocalStore } from '../store/local-store';
 import { BlockActs } from './block-acts';
+import { BlockIdea } from './block-idea';
 import { BlockSheets } from './block-sheets';
 import { focusScreen } from './focus-screen';
 import { MomentList } from './moment-list';
 import { NotDoneReasons } from './not-done-reasons';
-import { dateLabel, durationLabel, REASON_LABELS, weekdayName } from './wording';
+import {
+  blockMoment,
+  dateLabel,
+  durationLabel,
+  REASON_LABELS,
+  swapLabel,
+  weekdayName,
+} from './wording';
 
 const WHY_NOT_WORDS: Record<WhyNot, string> = {
   NO_TIME: 'Pick a time first.',
@@ -38,7 +54,7 @@ const WHY_NOT_WORDS: Record<WhyNot, string> = {
 @Component({
   selector: 'app-block-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [A11yModule, MomentList, NotDoneReasons],
+  imports: [A11yModule, BlockIdea, MomentList, NotDoneReasons],
   templateUrl: './block-sheet.html',
   styleUrl: './block-sheet.css',
 })
@@ -56,14 +72,44 @@ export class BlockSheet {
     this.weeks.set(await this.store.focusWeeks());
   });
 
-  /** Undefined until the store has answered, and null when the block is gone. */
-  protected readonly target = computed<BlockNow | null | undefined>(() => {
+  private readonly all = computed(() => {
     const weeks = this.weeks();
-    if (weeks === undefined) {
-      return undefined;
+    return weeks ? blocksNow(weeks) : [];
+  });
+
+  /** Undefined until the store has answered, and null when the block is gone. */
+  protected readonly target = computed<BlockNow | null | undefined>(() =>
+    this.weeks() === undefined
+      ? undefined
+      : (this.all().find(({ block }) => block.id === this.blockId()) ?? null),
+  );
+
+  /** The block that counted for this one. */
+  protected readonly replacedBy = computed(() =>
+    this.target()?.status === 'REPLACED'
+      ? this.all().find(({ replaces }) => replaces === this.blockId())
+      : undefined,
+  );
+
+  /** What it may count for when it is done. Null when there is nothing to offer. */
+  protected readonly replacements = computed<Replacements | null>(() => {
+    const weeks = this.weeks();
+    const target = this.target();
+    if (!weeks || !target) {
+      return null;
     }
-    const all = weeks === null ? [] : blocksNow(weeks);
-    return all.find(({ block }) => block.id === this.blockId()) ?? null;
+    const found = replacementsFor(weeks, target);
+    return found.countsFor === null && found.standsInFor.length === 0 ? null : found;
+  });
+
+  /** The other block of its pair, with the words on the button. */
+  protected readonly swap = computed(() => {
+    const weeks = this.weeks();
+    const target = this.target();
+    const partner = weeks && target ? swapPartnerOf(weeks, target, this.screen.today()) : null;
+    return target && partner
+      ? { partner, label: swapLabel(target, partner, this.screen.today()) }
+      : null;
   });
 
   /** `Wednesday 13 May, 18:00 · 1 h`. */
@@ -86,7 +132,12 @@ export class BlockSheet {
   protected readonly state = computed(() => {
     const target = this.target();
     if (target?.status === 'DONE') {
-      return 'Done';
+      const other = this.all().find(({ block }) => block.id === target.replaces);
+      return other === undefined ? 'Done' : `Done, and counts for ${this.said(other)}`;
+    }
+    if (target?.status === 'REPLACED') {
+      const by = this.replacedBy();
+      return by === undefined ? 'Replaced' : `Replaced by ${this.said(by)}`;
     }
     if (target?.status === 'NOT_DONE') {
       const reason =
@@ -156,12 +207,27 @@ export class BlockSheet {
     computation: () => null,
   });
 
+  protected readonly countsAsDone = countsAsDone;
+
+  /** `Piano, Friday 20:00`. */
+  protected said({ topic, block }: BlockNow): string {
+    return `${topic.name}, ${blockMoment(block)}`;
+  }
+
   protected valueOf(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;
   }
 
   protected finish(target: BlockNow): void {
     this.closeAnd(() => this.acts.finish(target));
+  }
+
+  protected finishFor(target: BlockNow, other: BlockNow): void {
+    this.closeAnd(() => this.acts.finishFor(target, other));
+  }
+
+  protected swapWith(target: BlockNow, partner: BlockNow): void {
+    this.closeAnd(() => this.acts.swap(target, partner));
   }
 
   protected reopen(target: BlockNow): void {

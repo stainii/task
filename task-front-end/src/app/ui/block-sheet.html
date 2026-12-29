@@ -19,12 +19,45 @@
       </p>
 
       @if (target.status === 'OPEN') {
+        <app-block-idea [target]="target" />
         <button type="button" class="primary" (click)="finish(target)">Done</button>
+      } @else if (replacedBy(); as other) {
+        <button type="button" (click)="reopen(other)">Open both again</button>
       } @else {
         <button type="button" (click)="reopen(target)">Open again</button>
       }
 
-      @if (target.status !== 'DONE' && days().length > 0) {
+      @if (replacements(); as replacements) {
+        @if (replacements.countsFor; as countsFor) {
+          <button
+            type="button"
+            class="two-lines"
+            (click)="countsFor.block ? finishFor(target, countsFor.block) : finish(target)"
+          >
+            <span>Done, counts for {{ countsFor.topic.name }} too</span>
+            <span class="hint">{{
+              countsFor.block
+                ? 'Replaces ' + said(countsFor.block)
+                : countsFor.topic.name + ' has no open block left this week'
+            }}</span>
+          </button>
+        }
+        @if (replacements.standsInFor.length > 0) {
+          <h3 id="block-sheet-stand-in">Done, in place of</h3>
+          <div class="stand-ins" role="group" aria-labelledby="block-sheet-stand-in">
+            @for (other of replacements.standsInFor; track other.block.id) {
+              <button type="button" (click)="finishFor(target, other)">{{ said(other) }}</button>
+            }
+          </div>
+        }
+      }
+
+      @if (swap(); as swap) {
+        <h3>Swap for this week</h3>
+        <button type="button" (click)="swapWith(target, swap.partner)">{{ swap.label }}</button>
+      }
+
+      @if (!countsAsDone(target.status) && days().length > 0) {
         <h3>Move to</h3>
         @if (noOffer(); as words) {
           <p class="note">{{ words }}</p>

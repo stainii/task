@@ -1,0 +1,32 @@
+{
+  "rule": "A swap with a block that is no longer there does nothing.",
+  "blocks": [
+    {
+      "id": "11111111-0000-0000-0000-000000000001",
+      "definitionId": "22222222-0000-0000-0000-000000000001",
+      "topicId": "33333333-0000-0000-0000-000000000001"
+    }
+  ],
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": null,
+      "swapsWith": "11111111-0000-0000-0000-000000000002",
+      "voids": null
+    }
+  ],
+  "expected": [
+    {
+      "id": "11111111-0000-0000-0000-000000000001",
+      "status": "OPEN",
+      "definitionId": "22222222-0000-0000-0000-000000000001",
+      "topicId": "33333333-0000-0000-0000-000000000001"
+    }
+  ]
+}

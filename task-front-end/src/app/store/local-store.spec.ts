@@ -1,9 +1,9 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { FocusWeeks } from '../domain/focus';
+import { BlockDefinition, FocusWeeks, NO_LINKS, Topic } from '../domain/focus';
 import { FocusChange } from '../domain/focus-changes';
-import { aChange, aQueuedChange, aTopic, someWeeks } from '../domain/focus.mother';
+import { aChange, aDefinition, aQueuedChange, aTopic, someWeeks } from '../domain/focus.mother';
 import { TaskPatch } from '../domain/task';
 import { TaskTemplate } from '../domain/template';
 import { aTemplate } from '../domain/template.mother';
@@ -383,15 +383,28 @@ describe('the local store', () => {
       expect(weeks?.topics).toMatchObject([{ id, removed: false, definitions: [] }]);
     });
 
+    it('reads a topic from before there were ideas and links', async () => {
+      const definition = { ...aDefinition(), links: undefined } as unknown as BlockDefinition;
+      const topic = { ...aTopic(), ideas: undefined, definitions: [definition] };
+      // A round trip through JSON leaves out what is undefined, as the answer of an older server did.
+      const old = JSON.parse(JSON.stringify(topic)) as Topic;
+      await store.replaceFocusWeeks(someWeeks({ topics: [old] }));
+
+      const weeks = await store.focusWeeks();
+      expect(weeks?.topics[0].ideas).toEqual([]);
+      expect(weeks?.topics[0].definitions).toEqual([{ ...definition, links: NO_LINKS }]);
+    });
+
     it('reads changes from before a block could move, stored and queued', async () => {
       const { id, blockId, dateTime, status, voids } = aChange();
       const old = { id, blockId, dateTime, status, voids } as FocusChange;
       await store.replaceFocusWeeks(someWeeks({ changes: [old] }));
       await store.recordFocusChange(aQueuedChange({ change: { ...old, id: 'queued' } }));
 
+      const unsaid = { reason: null, day: null, start: null, replaces: null, swapsWith: null };
       expect((await store.focusWeeks())?.changes).toEqual([
-        { ...old, reason: null, day: null, start: null },
-        { ...old, id: 'queued', reason: null, day: null, start: null },
+        { ...old, ...unsaid },
+        { ...old, id: 'queued', ...unsaid },
       ]);
     });
   });

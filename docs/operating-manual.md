@@ -356,6 +356,10 @@ order of the topics is their priority, highest first. A block has a `start`, or 
 optional `reminder`. An allowed moment is where a block may move to. Its `topic`, `maxMinutes`,
 `costsFreeTime` and `duringFixedHours` are optional.
 
+A block may also have links to others. `countsFor` is the name of another topic. `standsInFor` is a list of the
+blocks it may replace. `swapsWith` is the other block of a pair, and both must name each other. A block that is
+named needs a `name` of its own, which is used only in the file. The app shows the links and cannot change them.
+
 **It loads once.** When a topic exists it refuses, and the first week stays as it is. After that you change
 the week in the app: **Week → Change the base week**. A week that was loaded before
 [#108](https://github.com/stainii/task/issues/108) has no allowed moments, and that is where you add them. A

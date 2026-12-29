@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -221,7 +222,7 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         skipped.put("reason", "FAMILY");
         send(skipped).expectStatus().isOk();
         assertThat(outcomeOf(block)).isEqualTo(
-                new BlockOutcome(BlockStatus.NOT_DONE, NotDoneReason.FAMILY, null, null));
+                new BlockOutcome(BlockStatus.NOT_DONE, NotDoneReason.FAMILY, null, null, null));
 
         var sunday = block.day().plusDays(6);
         var moved = move(block, sunday, "20:30");
@@ -230,7 +231,7 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         send(moved).expectStatus().isOk();
 
         assertThat(outcomeOf(block)).isEqualTo(
-                new BlockOutcome(BlockStatus.OPEN, null, sunday, LocalTime.of(20, 30)));
+                new BlockOutcome(BlockStatus.OPEN, null, sunday, LocalTime.of(20, 30), null));
         weeks().jsonPath(changesOf(block) + ".reason").value(reasons ->
                         assertThat(reasons.toString()).contains("FAMILY"))
                 .jsonPath("$.changes[?(@.id=='%s')].day".formatted(moved.get("id"))).isEqualTo(sunday.toString())
@@ -287,6 +288,8 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         send(with(change(block.id(), null, null), "start", "18:00")).expectStatus().isBadRequest();
         send(with(move(block, block.day(), "18:00"), "voids", UUID.randomUUID())).expectStatus().isBadRequest();
         send(withoutTime).expectStatus().isBadRequest();
+        send(change(block.id(), "REPLACED", null)).expectStatus().isBadRequest();
+        send(with(change(block.id(), "OPEN", null), "replaces", UUID.randomUUID())).expectStatus().isBadRequest();
 
         assertThat(changeRepository.findByBlockIds(List.of(block.id()))).isEmpty();
     }
@@ -351,6 +354,65 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(startingAt(start, topic)).hasSize(1);
     }
 
+    /// The block of 18:00 starts and is asked about, until the one of 07:15 counts for it.
+    @Test
+    void aReplacedBlockDoesNotStartAndIsNotAskedAboutUntilThatIsUndone() {
+        var monday = LocalDate.of(2026, 3, 9);
+        var replaced = plannedTopic(monday, at(MONDAY, "18:00"));
+        var other = plannedTopic(monday, at(MONDAY, "07:15"));
+        var start = Instant.parse("2026-03-09T17:00:00Z");
+        var block = blocksOf(replaced).getFirst();
+        var done = with(change(blocksOf(other).getFirst().id(), "DONE", null), "replaces", block.id());
+
+        send(done).expectStatus().isOk();
+        assertThat(startingAt(start, replaced)).isEmpty();
+        assertThat(eveningReview.topicsToReviewOn(monday)).doesNotContain(replaced.name(), other.name());
+        assertThat(changeRepository.findByBlockIds(List.of((UUID) done.get("blockId"))).getFirst().replaces())
+                .isEqualTo(block.id());
+
+        send(change((UUID) done.get("blockId"), null, done.get("id"))).expectStatus().isOk();
+        assertThat(startingAt(start, replaced)).hasSize(1);
+        assertThat(eveningReview.topicsToReviewOn(monday)).contains(replaced.name(), other.name());
+    }
+
+    @Test
+    void aSwappedPairStartsWithEachOthersTopicForThisWeekOnly() {
+        var monday = LocalDate.of(2026, 3, 16);
+        var early = plannedTopic(monday, at(MONDAY, "18:00"));
+        var late = plannedTopic(monday, at(SUNDAY, "18:00"));
+        var first = Instant.parse("2026-03-16T17:00:00Z");
+        var second = Instant.parse("2026-03-22T17:00:00Z");
+        var swap = with(change(firstBlockOf(early).id(), null, null), "swapsWith", firstBlockOf(late).id());
+
+        send(swap).expectStatus().isOk();
+        assertThat(startingAt(first, late)).hasSize(1);
+        assertThat(startingAt(first, early)).isEmpty();
+        assertThat(startingAt(second, early)).hasSize(1);
+        assertThat(startingAt(Instant.parse("2026-03-23T17:00:00Z"), early)).hasSize(1);
+
+        send(change(firstBlockOf(early).id(), null, swap.get("id"))).expectStatus().isOk();
+        assertThat(startingAt(first, early)).hasSize(1);
+        assertThat(startingAt(second, late)).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"replaces", "swapsWith"})
+    void aChangeNamesOnlyAnotherBlockOfTheSameWeek(String field) {
+        var topic = plannedTopic(LocalDate.of(2026, 3, 9), at(MONDAY, "07:15"), at(MONDAY, "18:00"));
+        var blocks = blocksOf(topic).stream().sorted(Comparator.comparing(FocusBlock::day)).toList();
+        var block = blocks.getFirst().id();
+        var status = field.equals("replaces") ? "DONE" : null;
+
+        send(with(change(block, status, null), field, block)).expectStatus().isBadRequest();
+        send(with(change(block, status, null), field, blocks.getLast().id())).expectStatus().isBadRequest();
+        send(with(change(block, status, null), field, UUID.randomUUID())).expectStatus().isNotFound();
+        assertThat(changeRepository.findByBlockIds(List.of(block))).isEmpty();
+
+        var sent = with(change(block, status, null), field, blocks.get(1).id());
+        send(sent).expectStatus().isOk();
+        assertThat(changeRepository.findByBlockIds(List.of(block))).hasSize(1);
+    }
+
     @Test
     void aMovedBlockStartsAtItsNewTimeOnly() {
         var topic = plannedTopic(LocalDate.of(2026, 2, 2),
@@ -394,6 +456,10 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         var topic = topicRepository.save(topicNamed("Piano " + UUID.randomUUID(), blocks));
         plannerAt(Clock.fixed(monday.atStartOfDay(TestClock.ZONE).toInstant(), TestClock.ZONE)).plan();
         return topic;
+    }
+
+    private FocusBlock firstBlockOf(Topic topic) {
+        return blocksOf(topic).stream().min(Comparator.comparing(FocusBlock::day)).orElseThrow();
     }
 
     private FocusBlock plannedBlock() {

@@ -8,7 +8,7 @@
       "givesWay": true,
       "blocks": [
         { "weekday": "TUESDAY", "minutes": 45, "start": "20:00" },
-        { "weekday": "FRIDAY", "minutes": 45, "start": "20:00" }
+        { "weekday": "FRIDAY", "minutes": 45, "start": "20:00", "name": "Friday piano", "swapsWith": "Sunday run" }
       ]
     },
     {
@@ -17,8 +17,8 @@
       "shows": "NONE",
       "givesWay": true,
       "blocks": [
-        { "weekday": "MONDAY", "minutes": 40, "start": "07:15" },
-        { "weekday": "SUNDAY", "minutes": 90, "label": "Sunday morning" }
+        { "weekday": "MONDAY", "minutes": 40, "start": "07:15", "name": "Monday run", "countsFor": "Chores" },
+        { "weekday": "SUNDAY", "minutes": 90, "label": "Sunday morning", "name": "Sunday run", "standsInFor": ["Monday run"], "swapsWith": "Friday piano" }
       ]
     },
     {

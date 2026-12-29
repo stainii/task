@@ -9,6 +9,8 @@
       "reason": null,
       "day": "2026-05-15",
       "start": "20:30",
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     }
   ],
@@ -16,6 +18,7 @@
     "status": "OPEN",
     "reason": null,
     "day": "2026-05-15",
-    "start": "20:30"
+    "start": "20:30",
+    "replaces": null
   }
 }

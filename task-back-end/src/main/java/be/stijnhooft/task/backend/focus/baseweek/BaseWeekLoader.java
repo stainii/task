@@ -2,6 +2,7 @@ package be.stijnhooft.task.backend.focus.baseweek;
 
 import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
+import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
@@ -19,9 +20,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /// Loads the first base week, and plans its blocks. All of it, or nothing.
 @Service
@@ -48,13 +53,19 @@ class BaseWeekLoader {
         }
 
         var file = read(path);
+        // The ids come first, because a block may name a topic or a block that is further on in the file.
+        var topicIds = file.topics().stream()
+                .collect(Collectors.toMap(BaseWeekFile.TopicEntry::name, _ -> UUID.randomUUID()));
+        var namedBlockIds = file.topics().stream()
+                .flatMap(topic -> topic.blocks().stream())
+                .flatMap(block -> Stream.ofNullable(block.name()))
+                .collect(Collectors.toMap(Function.identity(), _ -> UUID.randomUUID()));
         var topics = new ArrayList<Topic>();
         for (var entry : file.topics()) {
-            topics.add(topic(entry, topics.size() + 1));
+            topics.add(topic(entry, topics.size() + 1, topicIds, namedBlockIds));
         }
         topicRepository.saveAll(topics);
         fixedHoursRepository.saveAll(file.fixedHours().stream().map(BaseWeekLoader::fixedHours).toList());
-        var topicIds = topics.stream().collect(Collectors.toMap(Topic::name, Topic::id));
         allowedMomentRepository.saveAll(file.allowedMoments().stream()
                 .map(entry -> allowedMoment(entry, topicIds))
                 .toList());
@@ -86,13 +97,19 @@ class BaseWeekLoader {
         return violation.getPropertyPath() + " " + violation.getMessage();
     }
 
-    private static Topic topic(BaseWeekFile.TopicEntry entry, int priority) {
+    private static Topic topic(BaseWeekFile.TopicEntry entry, int priority, Map<String, UUID> topicIds,
+                               Map<String, UUID> namedBlockIds) {
         var definitions = entry.blocks().stream()
-                .map(block -> new BlockDefinition(UUID.randomUUID(), block.weekday(), block.minutes(),
-                        block.start(), block.label(), block.reminder()))
+                .map(block -> new BlockDefinition(
+                        Objects.requireNonNullElseGet(namedBlockIds.get(block.name()), UUID::randomUUID),
+                        block.weekday(), block.minutes(), block.start(), block.label(), block.reminder(),
+                        new BlockLinks(
+                                block.countsFor() == null ? null : topicIds.get(block.countsFor()),
+                                block.namesOfStandIns().map(namedBlockIds::get).collect(Collectors.toSet()),
+                                block.swapsWith() == null ? null : namedBlockIds.get(block.swapsWith()))))
                 .collect(Collectors.toSet());
-        return new Topic(UUID.randomUUID(), entry.name(), priority, true, false, entry.whenMissed(), entry.shows(),
-                entry.context(), entry.givesWay(), definitions, 0);
+        return new Topic(Objects.requireNonNull(topicIds.get(entry.name())), entry.name(), priority, true, false, entry.whenMissed(), entry.shows(),
+                entry.context(), entry.givesWay(), List.of(), definitions, 0);
     }
 
     private static FixedHours fixedHours(BaseWeekFile.FixedHoursEntry entry) {

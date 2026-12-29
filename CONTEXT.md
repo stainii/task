@@ -540,7 +540,8 @@ rule for a missed block: offer a free moment in the same week, or let it lapse. 
 paused. A removed topic is hidden, but the blocks it had stay.
 
 It also says which open tasks its blocks show: none, those of one **context**, or the rest. And it
-says whether its blocks **give way** to tasks that are due today.
+says whether its blocks **give way** to tasks that are due today. It may have **ideas**: short texts about what to
+do, of which a block shows one.
 
 A topic is not a **context**, which is a label on a task. It is not a **goal** either: it only shows
 tasks, it does not report on them, and no task points at one.
@@ -555,6 +556,17 @@ the **fixed hours**, and the **allowed moments** a block may move to. Editing it
 come, never past ones or ones you changed yourself. It is saved as a whole, and only with a connection.
 
 Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Link
+
+**What a block of the base week may do for another one.** It is data, never a rule in code. There are three:
+
+- it **counts for** another topic, and then replaces the first open block of that topic in the week;
+- it **stands in for** certain blocks, and you pick which one it replaces;
+- it is one of a **pair**, and the two may **swap** their topics for one week.
+
+Resolved in [#112](https://github.com/stainii/task/issues/112),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
 ### Fixed hours
@@ -606,8 +618,8 @@ Resolved in [#111](https://github.com/stainii/task/issues/111),
 
 ### Focus change
 
-**A record of what you did to a focus block**: ticked it off, skipped it, moved it, or undid one of
-these. The client makes it, it never changes, and it waits in its own queue until the server accepts
+**A record of what you did to a focus block**: ticked it off, skipped it, moved it, swapped it, or undid one
+of these. The client makes it, it never changes, and it waits in its own queue until the server accepts
 it. A block's state is its plan with its changes applied.
 
 It follows the rules of a **task patch** and is not one. An act that touches two blocks is one change.

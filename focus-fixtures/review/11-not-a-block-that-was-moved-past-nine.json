@@ -17,6 +17,8 @@
       "reason": null,
       "day": "2026-05-13",
       "start": "20:30",
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     }
   ],

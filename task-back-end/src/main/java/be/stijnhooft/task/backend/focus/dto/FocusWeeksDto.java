@@ -26,6 +26,7 @@ public record FocusWeeksDto(
 
     public record BlockDto(
             UUID id,
+            UUID definitionId,
             UUID topicId,
             LocalDate day,
             int minutes,
@@ -34,8 +35,8 @@ public record FocusWeeksDto(
             @JsonFormat(pattern = BaseWeekDto.HOUR_AND_MINUTE) @Nullable LocalTime reminder) {
 
         public static BlockDto of(FocusBlock block) {
-            return new BlockDto(block.id(), block.topicId(), block.day(), block.minutes(), block.startTime(),
-                    block.label(), block.reminderTime());
+            return new BlockDto(block.id(), block.definitionId(), block.topicId(), block.day(), block.minutes(),
+                    block.startTime(), block.label(), block.reminderTime());
         }
     }
 }

@@ -152,6 +152,9 @@
                         />
                       </label>
                     }
+                    @for (words of linksOf(week, block); track words) {
+                      <p class="note link wide">{{ words }}</p>
+                    }
                     <button
                       type="button"
                       class="remove wide"
@@ -163,6 +166,30 @@
                 }
               </ul>
               <button type="button" (click)="addBlock(topic)">Add a block</button>
+
+              <h4>Ideas</h4>
+              <p class="note">Its blocks show one of these at a time.</p>
+              <ul class="ideas">
+                @for (idea of topic.ideas; track $index) {
+                  <li>
+                    <input
+                      type="text"
+                      [attr.aria-label]="'Idea ' + ($index + 1)"
+                      [value]="idea"
+                      (input)="editIdea(topic, $index, valueOf($event))"
+                    />
+                    <button
+                      type="button"
+                      class="remove"
+                      [attr.aria-label]="'Remove idea ' + ($index + 1)"
+                      (click)="removeIdea(topic, $index)"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                }
+              </ul>
+              <button type="button" (click)="addIdea(topic)">Add an idea</button>
 
               <div class="verbs">
                 <button type="button" [disabled]="$first" (click)="moveTopic($index, -1)">

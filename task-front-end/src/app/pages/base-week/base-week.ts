@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   BaseWeek,
   baseWeekOf,
+  linksInWords,
   Overlap,
   overlapsIn,
   PlanChange,
@@ -25,6 +26,7 @@ import {
   FixedHours,
   FocusBlock,
   FocusWeeks,
+  NO_LINKS,
   Topic,
   Weekday,
   weekdayIndex,
@@ -172,6 +174,7 @@ export class BaseWeekPage {
       shows: 'NONE',
       context: null,
       givesWay: false,
+      ideas: [],
       definitions: [],
     };
     this.edit((week) => ({ ...week, topics: [...week.topics, topic] }));
@@ -215,6 +218,7 @@ export class BaseWeekPage {
       start: '',
       label: null,
       reminder: null,
+      links: NO_LINKS,
     };
     this.editTopic(topic.id, { definitions: [...topic.definitions, definition] });
   }
@@ -231,6 +235,22 @@ export class BaseWeekPage {
 
   protected removeBlock(topic: Topic, id: string): void {
     this.editTopic(topic.id, { definitions: without(topic.definitions, id) });
+  }
+
+  protected linksOf(week: BaseWeek, definition: BlockDefinition): readonly string[] {
+    return linksInWords(week, definition);
+  }
+
+  protected addIdea(topic: Topic): void {
+    this.editTopic(topic.id, { ideas: [...topic.ideas, ''] });
+  }
+
+  protected editIdea(topic: Topic, index: number, idea: string): void {
+    this.editTopic(topic.id, { ideas: topic.ideas.map((old, at) => (at === index ? idea : old)) });
+  }
+
+  protected removeIdea(topic: Topic, index: number): void {
+    this.editTopic(topic.id, { ideas: topic.ideas.filter((_, at) => at !== index) });
   }
 
   protected addFixedHours(): void {

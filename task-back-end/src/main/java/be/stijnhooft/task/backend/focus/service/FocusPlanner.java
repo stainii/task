@@ -1,8 +1,7 @@
 package be.stijnhooft.task.backend.focus.service;
 
-import be.stijnhooft.task.backend.focus.domain.BlockOutcome;
+import be.stijnhooft.task.backend.focus.domain.BlockNow;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
-import be.stijnhooft.task.backend.focus.domain.FocusChange;
 import be.stijnhooft.task.backend.focus.domain.PlanChange;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.domain.WeekPlan;
@@ -19,7 +18,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /// Makes the blocks of this week and next week follow the base week. Doing it twice changes nothing.
 @Slf4j
@@ -58,14 +56,9 @@ public class FocusPlanner {
         return WeekPlan.changes(topics, mondays, planned, touchedAmong(planned), now);
     }
 
-    /// The blocks with a change that counts.
+    /// The blocks with a change that counts, or that such a change of another block names.
     private Set<UUID> touchedAmong(List<FocusBlock> blocks) {
-        return changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList()).stream()
-                .collect(Collectors.groupingBy(FocusChange::blockId))
-                .entrySet().stream()
-                .filter(entry -> !BlockOutcome.thatCount(entry.getValue()).isEmpty())
-                .map(entry -> entry.getKey())
-                .collect(Collectors.toSet());
+        return BlockNow.touchedBy(changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList()));
     }
 
     private void apply(PlanChange change) {

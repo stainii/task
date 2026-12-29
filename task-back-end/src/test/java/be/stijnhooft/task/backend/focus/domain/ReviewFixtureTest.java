@@ -22,6 +22,10 @@ class ReviewFixtureTest {
 
     private static final Path FIXTURES = Path.of("..", "focus-fixtures", "review");
 
+    /// The ids that the changes in the files have for the block and for another one of its week.
+    private static final UUID ASKED_ABOUT = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
+    private static final UUID ANOTHER = UUID.fromString("00000000-0000-4000-8000-0000000000bb");
+
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     @Test
@@ -34,10 +38,14 @@ class ReviewFixtureTest {
     void asksAboutTheBlockOrNot(Path file) {
         var fixture = MAPPER.readValue(file, Fixture.class);
         var planned = fixture.block();
-        var block = new FocusBlock(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), planned.day(),
+        var block = new FocusBlock(ASKED_ABOUT, UUID.randomUUID(), UUID.randomUUID(), planned.day(),
                 planned.minutes(), planned.start(), planned.label(), planned.reminder());
 
-        assertThat(block.isAskedAboutOn(fixture.evening(), BlockOutcome.after(fixture.changes())))
+        var another = new FocusBlock(ANOTHER, UUID.randomUUID(), UUID.randomUUID(), planned.day(), 60, null, "Monday",
+                null);
+        var now = BlockNow.of(List.of(block, another), fixture.changes()).getFirst();
+
+        assertThat(now.block().isAskedAboutOn(fixture.evening(), now.outcome()))
                 .as(fixture.rule())
                 .isEqualTo(fixture.askedAbout());
     }

@@ -76,6 +76,25 @@ h3 {
   cursor: pointer;
 }
 
+.sheet .two-lines {
+  display: grid;
+}
+
+.two-lines .hint {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+
+.stand-ins {
+  display: grid;
+  gap: 6px;
+}
+
+.sheet button {
+  overflow-wrap: anywhere;
+}
+
 .sheet .primary {
   color: var(--app-bg);
   background: var(--app-accent);

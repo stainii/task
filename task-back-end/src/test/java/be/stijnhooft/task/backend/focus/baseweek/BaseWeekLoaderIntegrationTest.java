@@ -2,6 +2,8 @@ package be.stijnhooft.task.backend.focus.baseweek;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
+import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
+import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.Shows;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
@@ -27,8 +29,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
+import static java.time.DayOfWeek.FRIDAY;
+import static java.time.DayOfWeek.MONDAY;
+import static java.time.DayOfWeek.SUNDAY;
 import static java.time.DayOfWeek.THURSDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,6 +100,13 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
                         tuple(THURSDAY, LocalTime.of(20, 30), null, null, true, false))
                 .hasSize(4);
 
+        var friday = definitionOf(topics.getFirst(), FRIDAY);
+        var monday = definitionOf(topics.get(1), MONDAY);
+        var sunday = definitionOf(topics.get(1), SUNDAY);
+        assertThat(monday.links()).isEqualTo(new BlockLinks(topics.get(2).id(), Set.of(), null));
+        assertThat(sunday.links()).isEqualTo(new BlockLinks(null, Set.of(monday.id()), friday.id()));
+        assertThat(friday.links()).isEqualTo(new BlockLinks(null, Set.of(), sunday.id()));
+
         assertThatIllegalStateException().isThrownBy(() -> loader.load(EXAMPLE));
         assertThat(topicRepository.findAllByOrderByPriority()).isEqualTo(topics);
         assertThat(fixedHoursRepository.count()).isEqualTo(4);
@@ -115,6 +128,12 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
             "from": "10:00", "to": "12:30"         | "from": "12:30", "to": "10:00"               | fixedHours[2].inOrder
             "topic": "Running"                     | "topic": "Runing"                            | everyMomentForAKnownTopic
             "name": "Running"                      | "name": "Piano"                              | eachTopicNamedOnce
+            "countsFor": "Chores"                  | "countsFor": "Choir"                         | everyLinkToAnotherOne
+            "countsFor": "Chores"                  | "countsFor": "Running"                       | everyLinkToAnotherOne
+            "standsInFor": ["Monday run"]          | "standsInFor": ["Tuesday run"]               | everyLinkToAnotherOne
+            "standsInFor": ["Monday run"]          | "standsInFor": ["Sunday run"]                | everyLinkToAnotherOne
+            "swapsWith": "Friday piano"            | "swapsWith": "Monday run"                    | everyPairMutual
+            "name": "Monday run"                   | "name": "Friday piano"                       | eachBlockNamedOnce
             "maxMinutes": 40                       | "maxMinutes": 0                              | allowedMoments[0].maxMinutes
             """, quoteCharacter = '\'')
     void anUnusableFileIsRefusedWholeWithoutQuotingIt(String original, String broken, String where) throws IOException {
@@ -131,6 +150,12 @@ class BaseWeekLoaderIntegrationTest extends AbstractIntegrationTestCases {
 
         assertThat(topicRepository.count()).isZero();
         assertThat(fixedHoursRepository.count()).isZero();
+    }
+
+    private static BlockDefinition definitionOf(Topic topic, DayOfWeek weekday) {
+        return topic.blockDefinitions().stream()
+                .filter(definition -> definition.weekday() == weekday)
+                .findFirst().orElseThrow();
     }
 
     /// Of this week it plans only what is still to come, so that depends on the day the test runs.

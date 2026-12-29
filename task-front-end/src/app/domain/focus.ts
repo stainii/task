@@ -1,6 +1,6 @@
 import { isDue, startedWork } from './bands';
 import { addDays, daysUntil, IsoDate, today as dayOf } from './dates';
-import { BlockStatus, FocusChange, NotDoneReason, outcomeAfter } from './focus-changes';
+import { FocusChange, NotDoneReason, outcomeAfter, StatusNow, thatCount } from './focus-changes';
 import { closedAt } from './fold';
 import { Task } from './task';
 
@@ -38,6 +38,8 @@ export interface Topic {
   /** Set only when it shows the tasks of one context. */
   readonly context: string | null;
   readonly givesWay: boolean;
+  /** What to do in a block. A block shows one of them. */
+  readonly ideas: readonly string[];
   /** Its blocks in the base week, in no particular order. The dated ones are in {@link FocusWeeks}. */
   readonly definitions: readonly BlockDefinition[];
 }
@@ -50,7 +52,23 @@ export interface BlockDefinition {
   readonly start: string | null;
   readonly label: string | null;
   readonly reminder: string | null;
+  readonly links: BlockLinks;
 }
+
+/**
+ * What the blocks of a definition may do for others. The ids are of topics and definitions, never of dated
+ * blocks. Only the file with the first base week sets them.
+ */
+export interface BlockLinks {
+  /** Another topic. A block that is done may replace the first open block of that topic. */
+  readonly countsFor: string | null;
+  /** The definitions whose blocks it may replace. */
+  readonly standsInFor: readonly string[];
+  /** The other one of a pair that may swap their topics for a week. */
+  readonly swapsWith: string | null;
+}
+
+export const NO_LINKS: BlockLinks = { countsFor: null, standsInFor: [], swapsWith: null };
 
 export interface FixedHours {
   readonly id: string;
@@ -63,6 +81,7 @@ export interface FixedHours {
 /** Has either a start or a label. Only a label may have a reminder time. */
 export interface FocusBlock {
   readonly id: string;
+  readonly definitionId: string;
   readonly topicId: string;
   readonly day: IsoDate;
   readonly minutes: number;
@@ -135,30 +154,87 @@ export function minuteAt(now: Date): Minute {
 
 /** A block with its changes applied. */
 export interface BlockNow {
-  /** On the day and at the time it has now. A block that was moved has no label or reminder any more. */
+  /**
+   * On the day and at the time it has now, with the topic and the definition it has after a swap. A block that
+   * was moved has no label or reminder any more.
+   */
   readonly block: FocusBlock;
   readonly topic: Topic;
-  readonly status: BlockStatus;
+  readonly status: StatusNow;
   readonly reason: NotDoneReason | null;
+  /** The id of the block it counted for as well. */
+  readonly replaces: string | null;
   readonly moved: boolean;
+  /** The id of the block it exchanged its topic with. */
+  readonly swappedWith: string | null;
   /** The changes that made it so, in no particular order. */
   readonly changes: readonly FocusChange[];
 }
 
-/** Every block of these weeks as it is now. */
+/**
+ * Every block of these weeks as it is now.
+ *
+ * What a change says about another block exists twice: here and in the back end's `BlockNow`. Every rule has a
+ * file in `/focus-fixtures/together/`, which both sides run.
+ */
 export function blocksNow(weeks: FocusWeeks): readonly BlockNow[] {
   const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
-  return weeks.blocks.flatMap((planned) => {
-    const topic = topics.get(planned.topicId);
+  const counting = thatCount(weeks.changes);
+  const partners = partnersAmong(weeks.blocks, counting);
+  const own = weeks.blocks.map((planned) => {
+    const changes = weeks.changes.filter((change) => change.blockId === planned.id);
+    return { planned, changes, outcome: outcomeAfter(changes) };
+  });
+  const replaced = new Set(own.map(({ outcome }) => outcome.replaces));
+
+  return own.flatMap(({ planned, changes, outcome }) => {
+    const partner = partners.get(planned.id);
+    const { topicId, definitionId } = partner ?? planned;
+    const topic = topics.get(topicId);
     if (topic === undefined) {
       return [];
     }
-    const changes = weeks.changes.filter((change) => change.blockId === planned.id);
-    const { status, reason, day, start } = outcomeAfter(changes);
+    const { day, start, replaces } = outcome;
     const moved = day !== null && (day !== planned.day || start !== planned.start);
-    const block = moved ? { ...planned, day, start, label: null, reminder: null } : planned;
-    return [{ block, topic, status, reason, moved, changes }];
+    const place = moved ? { ...planned, day, start, label: null, reminder: null } : planned;
+    // What you did yourself stays done.
+    const byAnother = replaced.has(planned.id) && outcome.status !== 'DONE';
+    return [
+      {
+        block: { ...place, topicId, definitionId },
+        topic,
+        status: byAnother ? 'REPLACED' : outcome.status,
+        reason: byAnother ? null : outcome.reason,
+        replaces,
+        moved,
+        swappedWith: partner?.id ?? null,
+        changes,
+      },
+    ];
   });
+}
+
+/** With whom each block swapped its topic. A block is in one swap at most, and the newest one wins. */
+function partnersAmong(
+  blocks: readonly FocusBlock[],
+  newestFirst: readonly FocusChange[],
+): ReadonlyMap<string, FocusBlock> {
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const partners = new Map<string, FocusBlock>();
+  for (const { blockId, swapsWith } of newestFirst) {
+    const one = byId.get(blockId);
+    const other = swapsWith === null ? undefined : byId.get(swapsWith);
+    if (one && other && !partners.has(one.id) && !partners.has(other.id)) {
+      partners.set(one.id, other);
+      partners.set(other.id, one);
+    }
+  }
+  return partners;
+}
+
+/** Whether a block counts as done in the week: it is done, or another one counted for it. */
+export function countsAsDone(status: StatusNow): boolean {
+  return status === 'DONE' || status === 'REPLACED';
 }
 
 /** Whether it is still open while its day is over. Nothing stores this. */
@@ -202,7 +278,7 @@ export function topicCounts(weeks: FocusWeeks, days: readonly IsoDate[]): readon
   return weeks.topics
     .map((topic) => {
       const own = blocks.filter((now) => now.topic === topic);
-      const done = own.filter(({ status }) => status === 'DONE').length;
+      const done = own.filter(({ status }) => countsAsDone(status)).length;
       return { topic, done, planned: own.length };
     })
     .filter((count) => count.planned > 0);
@@ -219,7 +295,8 @@ function tieBreak(entry: DayEntry): number {
   return entry.block.start === null ? 0 : 2;
 }
 
-function placeOf(block: FocusBlock): Minute {
+/** Where a block stands in its day. One without a time stands at its reminder, or at the end of its part of the day. */
+export function placeOf(block: FocusBlock): Minute {
   const time = block.start ?? block.reminder;
   return time === null ? endOfDayPart(block.label ?? '') : minuteOf(time);
 }

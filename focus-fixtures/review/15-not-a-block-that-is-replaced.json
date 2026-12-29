@@ -1,0 +1,26 @@
+{
+  "rule": "A block that another one counted for is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 60,
+    "start": "18:00",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "00000000-0000-4000-8000-0000000000bb",
+      "dateTime": "2026-05-13T12:00:00Z",
+      "status": "DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": "00000000-0000-4000-8000-0000000000aa",
+      "swapsWith": null,
+      "voids": null
+    }
+  ],
+  "askedAbout": false
+}

@@ -6,6 +6,8 @@ import { IsoDate, today } from '../../domain/dates';
 import { blocksToReview, reviewHasStarted } from '../../domain/evening-review';
 import {
   BlockEntry,
+  BlockNow,
+  countsAsDone,
   DayEntry,
   dayLine,
   FocusWeeks,
@@ -18,11 +20,13 @@ import {
   topicCounts,
   weekOf,
 } from '../../domain/focus';
+import { swapPartnerOf } from '../../domain/block-links';
 import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
 import { SyncService } from '../../sync/sync';
 import { BlockActs } from '../../ui/block-acts';
+import { BlockIdea } from '../../ui/block-idea';
 import { BlockSheets } from '../../ui/block-sheets';
 import { CompletionToast } from '../../ui/completion-toast';
 import { focusScreen, topicColour, whyNoWeek } from '../../ui/focus-screen';
@@ -37,6 +41,7 @@ import {
   durationLabel,
   openBlocksLabel,
   REASON_LABELS,
+  swapLabel,
   tasksDoneLabel,
   weekdayName,
 } from '../../ui/wording';
@@ -59,7 +64,7 @@ interface Running extends Progress {
 @Component({
   selector: 'app-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Glyph, GlyphButton, RejectedChanges, RouterLink],
+  imports: [BlockIdea, Glyph, GlyphButton, RejectedChanges, RouterLink],
   templateUrl: './focus.html',
   styleUrl: './focus.css',
 })
@@ -190,10 +195,35 @@ export class Focus {
   protected notes(entry: BlockEntry): readonly string[] {
     return [
       ...(entry.moved ? ['moved'] : []),
+      ...(entry.swappedWith === null ? [] : ['swapped']),
       ...(isMissed(entry, this.today()) ? ['missed'] : []),
       ...(entry.reason === null ? [] : [REASON_LABELS[entry.reason].toLowerCase()]),
     ];
   }
+
+  /** A block without a time never runs, so it shows its idea all day. */
+  protected showsIdea(entry: BlockEntry): boolean {
+    const allDay = entry.block.start === null && this.day() === this.today();
+    return entry.status === 'OPEN' && (allDay || this.running(entry) !== null);
+  }
+
+  /**
+   * The other block of its pair, when that one was missed and this one is still to come. So the card asks which of
+   * the two to do. In every other case only the sheet offers a swap.
+   */
+  protected missedPartner(entry: BlockEntry): { partner: BlockNow; label: string } | null {
+    const weeks = this.weeks();
+    const partner = weeks ? swapPartnerOf(weeks, entry, this.today()) : null;
+    return partner !== null && isMissed(partner, this.today())
+      ? { partner, label: swapLabel(entry, partner, this.today()) }
+      : null;
+  }
+
+  protected swap(entry: BlockEntry, partner: BlockNow): Promise<void> {
+    return this.screen.once(entry.block.id, () => this.acts.swap(entry, partner));
+  }
+
+  protected readonly countsAsDone = countsAsDone;
 
   protected open({ block }: BlockEntry): void {
     this.sheets.open(block.id);

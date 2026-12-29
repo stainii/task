@@ -143,6 +143,11 @@ ul {
   background: var(--topic);
 }
 
+/* Done, but not by itself. */
+.block.replaced {
+  color: var(--topic);
+}
+
 .block.missed,
 .block.not_done {
   color: var(--app-muted);
