@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/// Asks at 21:00 whether a focus block of today is still open.
+/// Runs at 21:00, when the evening review starts.
 ///
 /// `task.evening-push.enabled=false` switches it off for the test suite and for the one-off commands.
 /// Production never sets it.

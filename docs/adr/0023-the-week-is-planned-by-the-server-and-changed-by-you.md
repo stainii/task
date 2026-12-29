@@ -182,7 +182,7 @@ planned blocks with their changes. It replaces what it held, as it does for temp
 waiting to be sent are kept and applied on top.
 
 It fetches at start, when the radio returns, when the app is shown again, and after a change was
-accepted. While Focus or Week is on screen it also fetches every minute. So a second open device
+accepted. While Focus, Week or the evening review is on screen it also fetches every minute. So a second open device
 follows within a minute.
 
 There is no cursor, no epoch and no resync. The whole answer is about two weeks of blocks, and a

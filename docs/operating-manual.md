@@ -211,7 +211,7 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
 - **Focus changes** ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)) —
   `POST /api/focus-changes` is the only way a client changes **a focus block**. The changes wait in a
   second queue, beside the outbox, so neither holds up the other. There is no stream. The client
-  fetches this week and next week as a whole, every minute while Focus or Week is on screen. A block's status,
+  fetches this week and next week as a whole, every minute while Focus, Week or the evening review is on screen. A block's status,
   day and time are computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),

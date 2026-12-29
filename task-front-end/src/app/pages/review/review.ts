@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 
 import { blocksToReview, eveningToReview } from '../../domain/evening-review';
+import { IsoDate } from '../../domain/dates';
 import { BlockNow, FocusWeeks, Topic, weekdayIndex } from '../../domain/focus';
 import { NotDoneReason } from '../../domain/focus-changes';
 import { FreeMoment, freeMoments } from '../../domain/free-moments';
@@ -90,17 +91,26 @@ export class Review {
     if (this.weeks() === undefined || this.cards().length > 0) {
       return null;
     }
-    return whyNoWeek(this.weeks(), this.screen.today()) ?? 'Nothing is left to review.';
+    const nothingLeft =
+      this.evening() === null
+        ? 'The week of the last review is over. The next one starts at 21:00.'
+        : 'Nothing is left to review.';
+    return whyNoWeek(this.weeks(), this.screen.today()) ?? nothingLeft;
   });
 
   constructor() {
-    let hadCards = false;
+    // The evening of the cards that were on screen. When the next evening starts, the cards change without an
+    // answer, and then the review stays open.
+    let shown: IsoDate | null = null;
     effect(() => {
+      const evening = this.evening();
       if (this.cards().length > 0) {
-        hadCards = true;
-      } else if (hadCards) {
-        hadCards = false;
-        this.close();
+        shown = evening;
+      } else if (shown !== null) {
+        if (shown === evening) {
+          this.close();
+        }
+        shown = null;
       }
     });
   }

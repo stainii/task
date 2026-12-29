@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -112,21 +113,23 @@ class EveningPushIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(pushService.received).isEmpty();
     }
 
-    @Test
-    void aTimerThatFiresAMomentEarlyStillSends() {
+    @ParameterizedTest
+    @ValueSource(strings = {"20:59:00", "20:59:59"})
+    void aTimerThatFiresAMomentEarlyStillSends(String time) {
         aBlockAt("18:00");
 
-        runAt("20:59:59");
+        runAt(time);
 
         assertThat(pushService.received).hasSize(1);
     }
 
     /// The clock of the server was corrected after the timer was set, or the computer slept.
-    @Test
-    void aRunAtAnotherTimeOfDaySendsNothing() {
+    @ParameterizedTest
+    @ValueSource(strings = {"14:35:00", "20:58:59"})
+    void aRunAtAnotherTimeOfDaySendsNothing(String time) {
         aBlockAt("18:00");
 
-        runAt("14:35:00");
+        runAt(time);
 
         assertThat(pushService.received).isEmpty();
     }

@@ -52,12 +52,11 @@ public record FocusBlock(
     /// This rule exists twice: here and in the front-end's `evening-review.ts`. Both sides run
     /// `/focus-fixtures/review/`.
     public boolean isAskedAboutOn(LocalDate evening, BlockOutcome outcome) {
-        var on = outcome.day() != null ? outcome.day() : day;
-        var start = outcome.start() != null ? outcome.start() : startTime;
-        return outcome.status() == BlockStatus.OPEN
-                && on.equals(evening)
-                && start != null
-                && endOf(start) <= minuteOf(EveningReview.START);
+        var hasTime = startTime != null || outcome.start() != null;
+        return hasTime && startOrReminder(outcome)
+                .filter(start -> start.toLocalDate().equals(evening))
+                .filter(start -> endOf(start.toLocalTime()) <= minuteOf(EveningReview.START))
+                .isPresent();
     }
 
     /// Refuses a move past midnight, or out of the week of this block, so that a bad week does not become next

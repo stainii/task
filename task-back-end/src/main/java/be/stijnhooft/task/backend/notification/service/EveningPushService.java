@@ -11,7 +11,7 @@ import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 
-/// The 21:00 push: one message about all blocks of today that are still open, or none
+/// The 21:00 push: one message about the blocks of today that the review asks about, or none
 /// ([ADR-0012](../../../../../../../../../../docs/adr/0012-one-push-at-0730-derived-not-stored.md)).
 ///
 /// Like the 07:30 push it remembers nothing. So two runs on one evening send two pushes.
@@ -38,7 +38,7 @@ public class EveningPushService {
         var today = now.toLocalDate();
         var topics = eveningReview.topicsToReviewOn(today);
         if (topics.isEmpty()) {
-            log.debug("No focus block of {} is still open; no notification sent.", today);
+            log.debug("The review of {} has nothing to ask; no notification sent.", today);
             return;
         }
         // A phone that was off should not hear tomorrow what was open today.

@@ -237,6 +237,25 @@ describe('the evening review', () => {
     expect(await outcomeOf(evening)).toMatchObject({ day: '2026-05-15', start: '20:30' });
   });
 
+  it('stays open when the next evening starts with nothing to ask', async () => {
+    now = at('20:59', '2026-05-14');
+    await open(weeks);
+    expect(texts('.card h3')).toEqual(['Running', 'Piano']);
+
+    await moveTo(at('21:00', '2026-05-14'));
+
+    expect(texts('.note')).toEqual(['Nothing is left to review.']);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says on a Monday that the week of the last review is over', async () => {
+    now = at('08:00', '2026-05-18');
+    await open(someWeeks({ topics: [piano], blocks: [aBlock(piano, { day: '2026-05-17' })] }));
+
+    expect(texts('.card')).toEqual([]);
+    expect(texts('.note')[0]).toContain('The week of the last review is over');
+  });
+
   it('says that nothing is left, and stays open', async () => {
     const changes = [evening, morning].map(({ id }) => aChange({ blockId: id }));
     await open({ ...weeks, changes });
