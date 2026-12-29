@@ -27,8 +27,8 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 ///
 /// Each module still owns its own *when*, and no schedule knows this class exists.
 ///
-/// Four threads, one for each schedule: the hourly due check, the hourly focus planning, the 07:30 push
-/// and the push at the start of a focus block. They can run at the same time. A push that waits for
+/// Five threads, one for each schedule: the hourly due check, the hourly focus planning, the 07:30 push,
+/// the push at the start of a focus block and the 21:00 push. They can run at the same time. A push that waits for
 /// another job would arrive when that job finishes.
 @Configuration
 @EnableScheduling
@@ -37,7 +37,7 @@ public class SchedulingConfig implements SchedulingConfigurer {
     @Bean
     public TaskScheduler applicationScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(4);
+        scheduler.setPoolSize(5);
         scheduler.setThreadNamePrefix("scheduled-");
         return scheduler;
     }

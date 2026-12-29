@@ -176,7 +176,7 @@ Angular PWA. The old `portal` stack it replaces is reference material only.
 |---|---|---|
 | `task` | `Task`, `TaskPatch`, status, importance, the sync endpoint | It is an aggregate. |
 | `template` | `TaskTemplate`, `TaskDefinition`, triggers, the due check | A second aggregate, which *creates* tasks but does not own them. |
-| `notification` | Web Push subscriptions, the 07:30 push, and the push at the start of a focus block | Talks to the outside world; nothing else may. |
+| `notification` | Web Push subscriptions, the 07:30 push, the push at the start of a focus block, and the 21:00 push about open blocks | Talks to the outside world; nothing else may. |
 | `migration` | the portal importer | Exists to be deleted after cutover. |
 | `contextmove` | the one-off command that moves tasks and templates to another context | Writes through `task` and `template`, and belongs to neither. |
 | `focus` | topics, the base week, the focus blocks planned from it, and what you did to them | Two aggregates of its own ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)). It depends on no other module. |

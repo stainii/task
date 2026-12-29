@@ -1,0 +1,24 @@
+{
+  "rule": "A block that you said you did not do is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 60,
+    "start": "18:00",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "blockId": "00000000-0000-4000-8000-0000000000aa",
+      "dateTime": "2026-05-13T12:00:00Z",
+      "status": "NOT_DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "voids": null
+    }
+  ],
+  "askedAbout": false
+}

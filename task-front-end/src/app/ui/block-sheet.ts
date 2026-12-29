@@ -17,7 +17,9 @@ import { LocalStore } from '../store/local-store';
 import { BlockActs } from './block-acts';
 import { BlockSheets } from './block-sheets';
 import { focusScreen } from './focus-screen';
-import { dateLabel, durationLabel, momentLabel, REASON_LABELS, weekdayName } from './wording';
+import { MomentList } from './moment-list';
+import { NotDoneReasons } from './not-done-reasons';
+import { dateLabel, durationLabel, REASON_LABELS, weekdayName } from './wording';
 
 const WHY_NOT_WORDS: Record<WhyNot, string> = {
   NO_TIME: 'Pick a time first.',
@@ -25,8 +27,6 @@ const WHY_NOT_WORDS: Record<WhyNot, string> = {
   PAST_MIDNIGHT: 'The block would go past midnight.',
   THERE_ALREADY: 'The block is there already.',
 };
-
-const REASONS = Object.entries(REASON_LABELS) as readonly [NotDoneReason, string][];
 
 /**
  * What you can do with one block: done, move it, or not do it
@@ -38,7 +38,7 @@ const REASONS = Object.entries(REASON_LABELS) as readonly [NotDoneReason, string
 @Component({
   selector: 'app-block-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [A11yModule],
+  imports: [A11yModule, MomentList, NotDoneReasons],
   templateUrl: './block-sheet.html',
   styleUrl: './block-sheet.css',
 })
@@ -65,8 +65,6 @@ export class BlockSheet {
     const all = weeks === null ? [] : blocksNow(weeks);
     return all.find(({ block }) => block.id === this.blockId()) ?? null;
   });
-
-  protected readonly reasons = REASONS;
 
   /** `Wednesday 13 May, 18:00 · 1 h`. */
   protected readonly when = computed(() => {
@@ -157,10 +155,6 @@ export class BlockSheet {
     source: () => `${this.day()} ${this.start()}`,
     computation: () => null,
   });
-
-  protected label({ day, start }: FreeMoment): string {
-    return momentLabel(day, start);
-  }
 
   protected valueOf(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;

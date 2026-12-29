@@ -4,5 +4,6 @@
 |`be.stijnhooft.task.backend.notification`
 |Bean references
 |* `b.s.t.b.f.StartingBlocks` (in Focus)
+* `b.s.t.b.f.EveningReview` (in Focus)
 * `b.s.t.b.t.DueTasks` (in Task)
 |===

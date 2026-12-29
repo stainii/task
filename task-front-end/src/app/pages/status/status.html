@@ -32,7 +32,10 @@
   @if (pushAvailable) {
     <label class="toggle">
       <input class="push" type="checkbox" [checked]="pushEnabled()" (change)="togglePush()" />
-      <span>Tell me at 07:30 what is due today, and when a focus block starts</span>
+      <span
+        >Tell me at 07:30 what is due today, when a focus block starts, and at 21:00 which blocks
+        are still open</span
+      >
     </label>
 
     <!--

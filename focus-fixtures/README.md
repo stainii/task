@@ -46,10 +46,28 @@ accepts no move outside them, and the server refuses one.
 
 That the moment has not passed is a rule of the client alone, so no fixture holds it.
 
+## Which blocks the evening review asks about
+
+The files in `review/` pin which blocks the 21:00 push, the review and its banner are about: the open blocks of
+that day that end at 21:00 or earlier.
+
+```jsonc
+{
+  "rule": "the one sentence this fixture exists to pin",
+  "evening": "2026-05-13",
+  "block": { "day": "2026-05-13", "minutes": 60, "start": "18:00", "label": null, "reminder": null },
+  "changes": [],
+  "askedAbout": true
+}
+```
+
+- `block` is the plan. The `changes` have the format above.
+
 ## Running them
 
 Adding a file adds a test on both sides. Both suites fail when they find no files.
 
-- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, and `MoveFixtureTest.java` for `moves/`
-- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`, and
-  `free-moments.fixtures.spec.ts` for `moves/`
+- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, `MoveFixtureTest.java` for `moves/`
+  and `ReviewFixtureTest.java` for `review/`
+- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`,
+  `free-moments.fixtures.spec.ts` for `moves/` and `evening-review.fixtures.spec.ts` for `review/`

@@ -92,6 +92,7 @@ describe('App', () => {
     ['/', 'tasks'],
     ['/in/house', 'tasks'],
     ['/focus', 'focus'],
+    ['/focus/review', 'focus'],
     ['/week', 'week'],
     ['/templates', 'templates'],
     ['/templates/abc', 'templates'],

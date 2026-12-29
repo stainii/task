@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { NOW } from '../../clock';
 import { IsoDate, today } from '../../domain/dates';
+import { blocksToReview, reviewHasStarted } from '../../domain/evening-review';
 import {
   BlockEntry,
   DayEntry,
@@ -33,6 +35,7 @@ import {
   dueLabel,
   dueTone,
   durationLabel,
+  openBlocksLabel,
   REASON_LABELS,
   tasksDoneLabel,
   weekdayName,
@@ -56,7 +59,7 @@ interface Running extends Progress {
 @Component({
   selector: 'app-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Glyph, GlyphButton, RejectedChanges],
+  imports: [Glyph, GlyphButton, RejectedChanges, RouterLink],
   templateUrl: './focus.html',
   styleUrl: './focus.css',
 })
@@ -115,13 +118,18 @@ export class Focus {
     return weeks ? topicCounts(weeks, this.days()) : [];
   });
 
+  /** What the banner about open blocks says from 21:00, also while another day is shown. Null without them. */
+  protected readonly toReview = computed(() => {
+    const weeks = this.weeks();
+    const count =
+      weeks && reviewHasStarted(this.minute()) ? blocksToReview(weeks, this.today()).length : 0;
+    return count === 0 ? null : openBlocksLabel(count);
+  });
+
   /** Shown here as well as on the overview: this is where the block turns out to be open again. */
   protected readonly refused = computed(() =>
     focusChangeRows(this.sync.refusedFocusChanges(), this.now()),
   );
-
-  /** The blocks and tasks a tap is being stored for, so a second tap does not do it twice. */
-  private readonly busy = new Set<string>();
 
   /** The entry the now line stands before. Null on another day than today. */
   protected readonly nowIndex = computed(() => {
@@ -192,12 +200,12 @@ export class Focus {
   }
 
   protected finish(entry: BlockEntry): Promise<void> {
-    return this.once(entry.block.id, () => this.acts.finish(entry));
+    return this.screen.once(entry.block.id, () => this.acts.finish(entry));
   }
 
   /** Completes a task today, and leaves its block open. */
   protected complete(task: Task): Promise<void> {
-    return this.once(task.id, async () => {
+    return this.screen.once(task.id, async () => {
       const now = this.now();
       const completion = completePatch(task, now);
       await this.sync.record(completion);
@@ -211,19 +219,6 @@ export class Focus {
 
   protected discard(id: string): Promise<void> {
     return this.sync.forget(id);
-  }
-
-  private async once(id: string, act: () => Promise<void>): Promise<void> {
-    if (this.busy.has(id)) {
-      return;
-    }
-    this.busy.add(id);
-    try {
-      await act();
-      await this.screen.reload();
-    } finally {
-      this.busy.delete(id);
-    }
   }
 
   protected colour(topic: Topic): string {

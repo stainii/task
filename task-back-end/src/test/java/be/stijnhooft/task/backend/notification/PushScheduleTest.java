@@ -4,6 +4,7 @@ import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.TestClock;
 import be.stijnhooft.task.backend.notification.service.BlockPushService;
 import be.stijnhooft.task.backend.notification.service.DailyPushService;
+import be.stijnhooft.task.backend.notification.service.EveningPushService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,8 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// UTC in winter and 05:30 UTC in summer**. Getting that wrong is exactly ADR-0012's reason for
 /// pinning the zone — an "07:30" push landing at 09:30 half the year.
 ///
-/// The push at the start of a focus block is on here as well, so that both need only one context.
-@SpringBootTest(properties = {"task.daily-push.enabled=true", "task.block-push.enabled=true"})
+/// The two pushes about focus blocks are on here as well, so that all three need only one context.
+@SpringBootTest(properties = {"task.daily-push.enabled=true", "task.block-push.enabled=true",
+        "task.evening-push.enabled=true"})
 class PushScheduleTest extends AbstractIntegrationTestCases {
 
     private static final LocalDate A_WINTER_DAY = LocalDate.of(2026, 1, 15);
@@ -48,6 +50,9 @@ class PushScheduleTest extends AbstractIntegrationTestCases {
 
     @MockitoBean
     private BlockPushService blockPushService;
+
+    @MockitoBean
+    private EveningPushService eveningPushService;
 
     @Test
     void fires0730LocalTimeInWinter() {
@@ -73,8 +78,20 @@ class PushScheduleTest extends AbstractIntegrationTestCases {
                 .isEqualTo(Instant.parse("2026-01-15T17:00:00Z"));
     }
 
+    @Test
+    void asksAboutOpenBlocksAtNineInTheEveningInWinterAndInSummer() {
+        assertThat(nextFiringAfterNoonOn(A_WINTER_DAY, "EveningPushSchedule"))
+                .isEqualTo(Instant.parse("2026-01-15T20:00:00Z"));
+        assertThat(nextFiringAfterNoonOn(A_SUMMER_DAY, "EveningPushSchedule"))
+                .isEqualTo(Instant.parse("2026-07-15T19:00:00Z"));
+    }
+
     private Instant nextFiringAfterNoonOn(LocalDate date) {
-        return triggerOf("DailyPushSchedule").nextExecution(new SimpleTriggerContext(TestClock.atNoonOn(date)));
+        return nextFiringAfterNoonOn(date, "DailyPushSchedule");
+    }
+
+    private Instant nextFiringAfterNoonOn(LocalDate date, String schedule) {
+        return triggerOf(schedule).nextExecution(new SimpleTriggerContext(TestClock.atNoonOn(date)));
     }
 
     private Trigger triggerOf(String schedule) {

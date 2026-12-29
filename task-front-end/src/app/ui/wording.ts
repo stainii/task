@@ -126,6 +126,11 @@ export function tasksDoneLabel(count: number): string {
   return `${plural(count, 'task')} done`;
 }
 
+/** `2 blocks of today are still open`. */
+export function openBlocksLabel(count: number): string {
+  return `${plural(count, 'block')} of today ${count === 1 ? 'is' : 'are'} still open`;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**

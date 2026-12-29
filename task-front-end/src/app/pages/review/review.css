@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+h4 {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--app-muted);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-left: var(--app-stripe-width) solid var(--topic);
+  border-radius: 10px;
+}
+
+.primary,
+.primary:hover {
+  color: var(--app-bg);
+  background: var(--app-accent);
+  border-color: transparent;
+}
+
+.close {
+  color: var(--app-accent);
+  background: none;
+  border-color: transparent;
+}

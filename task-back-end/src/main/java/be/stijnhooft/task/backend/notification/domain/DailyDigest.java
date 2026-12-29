@@ -24,11 +24,6 @@ import java.util.Optional;
 /// became one.
 public record DailyDigest(String title, String body, String url) {
 
-    /// Three names, then a count. Enough that a normal day is fully named — the live system has 28
-    /// open tasks in total — and short enough to survive Android's two-line collapsed notification,
-    /// which is where this is read.
-    private static final int NAMES_SHOWN = 3;
-
     /// ADR-0012: tapping the notification opens the overview, not a task. ADR-0006's always-visible
     /// band *is* the list the notification is about, so a deep link would be a second route to the
     /// same rows.
@@ -42,22 +37,12 @@ public record DailyDigest(String title, String body, String url) {
         if (namesOfTasksDueToday.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new DailyDigest(TITLE, bodyOf(namesOfTasksDueToday), OVERVIEW));
+        return Optional.of(new DailyDigest(TITLE, NamesThatFit.of(namesOfTasksDueToday), OVERVIEW));
     }
 
     /// **What actually goes on the wire**, and it is not this record's own three fields. See
     /// [ServiceWorkerPayload].
     public Map<String, Object> asServiceWorkerPayload() {
         return ServiceWorkerPayload.of(title, body, url);
-    }
-
-    private static String bodyOf(List<String> names) {
-        if (names.size() <= NAMES_SHOWN) {
-            return String.join(", ", names);
-        }
-        // The boundary is exactly here: four names read as three and "+1 more", never as
-        // "+1 more" alone and never as four.
-        return String.join(", ", names.subList(0, NAMES_SHOWN))
-                + ", +" + (names.size() - NAMES_SHOWN) + " more";
     }
 }

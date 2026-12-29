@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,6 +126,7 @@ describe('the Focus screen', () => {
     fetches = 0;
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: NOW, useValue: () => now },
         { provide: AuthService, useValue: { token: () => Promise.resolve({ kind: 'unknown' }) } },
         { provide: SyncApi, useValue: {} },
@@ -287,6 +289,46 @@ describe('the Focus screen', () => {
     await render(someWeeks());
 
     expect(texts('.nothing')).toEqual(['There is no base week yet.']);
+  });
+
+  it('shows a banner from 21:00 while blocks of today are open, on every day of the week', async () => {
+    now = at('20:59');
+    await render(
+      someWeeks({ topics, blocks: [aBlock(piano), aBlock(running, { start: '07:15' })] }),
+    );
+    expect(texts('.review')).toEqual([]);
+
+    await moveTo(at('21:00'));
+    expect(texts('.review')).toEqual(['2 blocks of today are still open Review']);
+    expect(element().querySelector('.review')?.getAttribute('href')).toBe('/focus/review');
+
+    await tap('Done: Piano');
+    await pick('Mon');
+    expect(texts('.review')).toEqual(['1 block of today is still open Review']);
+
+    await pick('Wed');
+    await tap('Done: Running');
+    expect(texts('.review')).toEqual([]);
+  });
+
+  it('shows no banner for a block that ends after 21:00', async () => {
+    now = at('22:00');
+    await render(someWeeks({ topics, blocks: [aBlock(piano, { start: '20:30' })] }));
+
+    expect(texts('.review')).toEqual([]);
+  });
+
+  it('calls an unanswered block missed the next day, and it can still be ticked off', async () => {
+    now = at('21:00');
+    await render(someWeeks({ topics, blocks: [aBlock(piano)] }));
+
+    await moveTo(at('00:00', '2026-05-14'));
+    expect(texts('.review')).toEqual([]);
+    await pick('Wed');
+    expect(texts('.block')).toEqual(['18:00 Piano 1 h · missed Done']);
+
+    await tap('Done: Piano');
+    expect(texts('.block.done')).toEqual(['18:00 Piano 1 h Done']);
   });
 
   describe('ticking off a block', () => {

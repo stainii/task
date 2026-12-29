@@ -9,8 +9,8 @@ import java.util.Map;
 /// `{"notification": {"title": …}}`. So a message serialized as `{title, body, url}` is encrypted
 /// correctly, signed correctly, accepted by the push service with a `201`, logged as delivered, and
 /// displayed **nowhere**. Every failure in this feature is the same one — a channel that reports success
-/// it did not have — which is why the shape is asserted key by key in `DailyDigestTest` and
-/// `BlockStartTest` rather than left to a serializer.
+/// it did not have — which is why the shape is asserted key by key in `DailyDigestTest`,
+/// `BlockStartTest` and `OpenBlocksTest` rather than left to a serializer.
 final class ServiceWorkerPayload {
 
     private ServiceWorkerPayload() {

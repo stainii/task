@@ -1,0 +1,13 @@
+{
+  "rule": "A block that starts after 21:00 is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 30,
+    "start": "21:30",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [],
+  "askedAbout": false
+}

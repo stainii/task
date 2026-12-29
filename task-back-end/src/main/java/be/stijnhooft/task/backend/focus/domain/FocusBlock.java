@@ -1,5 +1,6 @@
 package be.stijnhooft.task.backend.focus.domain;
 
+import be.stijnhooft.task.backend.focus.EveningReview;
 import be.stijnhooft.task.backend.focus.exception.InvalidFocusChangeException;
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +46,20 @@ public record FocusBlock(
         return Optional.ofNullable(startTime != null ? startTime : reminderTime).map(day::atTime);
     }
 
+    /// Whether the review of this day asks about this block: it is open, it is on this day, and it is over when the
+    /// review starts. A block with only a label has no end before its day is over, so it is not asked about.
+    ///
+    /// This rule exists twice: here and in the front-end's `evening-review.ts`. Both sides run
+    /// `/focus-fixtures/review/`.
+    public boolean isAskedAboutOn(LocalDate evening, BlockOutcome outcome) {
+        var on = outcome.day() != null ? outcome.day() : day;
+        var start = outcome.start() != null ? outcome.start() : startTime;
+        return outcome.status() == BlockStatus.OPEN
+                && on.equals(evening)
+                && start != null
+                && endOf(start) <= minuteOf(EveningReview.START);
+    }
+
     /// Refuses a move past midnight, or out of the week of this block, so that a bad week does not become next
     /// week's debt.
     /// It does not ask whether the moment is free: the user may choose to overlap.
@@ -59,9 +74,18 @@ public record FocusBlock(
         if (!mondayOf(to).equals(mondayOf(day))) {
             throw new InvalidFocusChangeException("Focus change " + change.id() + " moves its block to another week.");
         }
-        if (start.toSecondOfDay() / 60 + minutes > MINUTES_PER_DAY) {
+        if (endOf(start) > MINUTES_PER_DAY) {
             throw new InvalidFocusChangeException("Focus change " + change.id() + " moves its block past midnight.");
         }
+    }
+
+    /// In minutes, so that a block which ends at midnight ends after it started.
+    private int endOf(LocalTime start) {
+        return minuteOf(start) + minutes;
+    }
+
+    private static int minuteOf(LocalTime time) {
+        return time.toSecondOfDay() / 60;
     }
 
     static LocalDate mondayOf(LocalDate date) {

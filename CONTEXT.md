@@ -592,6 +592,18 @@ A block is not a task. A task is finished; a block passes.
 Resolved in [#104](https://github.com/stainii/task/issues/104),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
+### Evening review
+
+**The question about the focus blocks of a day that are still open at 21:00.** Each is done after all, moved, or not
+done. It asks only about blocks that have ended by then, so never about one with only a label. A block that gets no
+answer is *missed* from the next day.
+
+One push announces it, and Focus shows a banner. Nothing about it is stored.
+
+Resolved in [#111](https://github.com/stainii/task/issues/111),
+[ADR-0012](docs/adr/0012-one-push-at-0730-derived-not-stored.md) and
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
 ### Focus change
 
 **A record of what you did to a focus block**: ticked it off, skipped it, moved it, or undid one of

@@ -161,6 +161,16 @@ a moment is free: the user may choose to overlap.
 - The server refuses a move past midnight, as it refuses a move to another week. The client also refuses a
   moment that has passed. The server does not, because an offline change may arrive late.
 
+*Added by [#111](https://github.com/stainii/task/issues/111):*
+
+- **The review starts at 21:00.** It asks about the open blocks of that day that end at 21:00 or earlier. The push,
+  the review and the banner on Focus use this one rule.
+- **A block with only a label is not asked about.** It has no end before its day is over. It is missed the next
+  day, like any other.
+- **The review of an evening stays until the next one starts**, so it does not empty at midnight. On a Monday there
+  is no review before 21:00, because the week of Sunday is over.
+- An answer in the review is an ordinary focus change.
+
 ### Reading: the week as a whole, and no second stream
 
 ADR-0004 kept templates off the patch model because full parity means *a second patch model, a

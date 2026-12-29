@@ -1,0 +1,13 @@
+{
+  "rule": "A block with only a label has the whole day, so it is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 60,
+    "start": null,
+    "label": "Wednesday afternoon",
+    "reminder": null
+  },
+  "changes": [],
+  "askedAbout": false
+}

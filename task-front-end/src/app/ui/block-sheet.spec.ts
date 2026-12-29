@@ -149,7 +149,7 @@ describe('the block sheet', () => {
     expect(texts('h2, h3')).toEqual(['Piano', 'Move to', 'Not doing this']);
     expect(texts('.when')).toEqual(['Wednesday 13 May, 18:00 · 1 h']);
     expect(texts('.moments button')).toEqual(['Friday 20:30, costs free time', 'Sunday 10:00']);
-    expect(texts('.reasons button')).toEqual([
+    expect(texts('app-not-done-reasons button')).toEqual([
       'Family',
       'Something else',
       'Not in the mood',
@@ -283,7 +283,7 @@ describe('the block sheet', () => {
     const changes = [aChange({ blockId: tonight.id, status, dateTime: '2026-05-13T23:00:00Z' })];
     await open({ ...weeks, changes }, tonight);
     expect(button('Done')).toBeUndefined();
-    expect(texts('.reasons button')).toEqual([]);
+    expect(texts('app-not-done-reasons button')).toEqual([]);
 
     await tap('Open again');
 

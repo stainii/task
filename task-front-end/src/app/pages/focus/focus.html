@@ -13,6 +13,13 @@
   }
 </div>
 
+@if (toReview(); as words) {
+  <a class="review" routerLink="/focus/review">
+    <span>{{ words }}</span>
+    <span class="go">Review</span>
+  </a>
+}
+
 <app-rejected-changes [changes]="refused()" (retry)="retry($event)" (discard)="discard($event)" />
 
 @if (counts().length > 0) {
