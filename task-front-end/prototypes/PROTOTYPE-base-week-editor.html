@@ -722,8 +722,15 @@ document.addEventListener('mousemove', (e) => {
 document.addEventListener('mouseup', () => { if (!drag || drag.touch) return; if (drag.on) { swallowClick = true; setTimeout(() => (swallowClick = false)); } endDrag(true); });
 addEventListener('resize', () => { const p = $('#pager'); if (p) p.scrollLeft = pagePos(p, day); });
 
-drawProto();
-draw();
+/* On a PC: the same page in a frame as wide as a phone, or B would look roomier than it is. ?full=1 skips it. */
+const query = new URLSearchParams(location.search);
+if (innerWidth > 700 && self === top && !query.has('full') && /^(file|https?):$/.test(location.protocol)) {
+  const inner = new URL(location.href); const full = new URL(location.href); full.searchParams.set('full', '1');
+  document.body.style.padding = '0';
+  document.body.innerHTML = `<div style="display:grid;justify-items:center;gap:8px;padding:10px">
+    <p class="note">As wide as a phone (390px). <a href="${esc(full)}" style="color:var(--accent)">Show the full width</a></p>
+    <iframe title="Prototype" src="${esc(inner)}" style="width:392px;height:min(844px,calc(100vh - 60px));border:1px solid var(--muted);border-radius:16px"></iframe></div>`;
+} else { drawProto(); draw(); }
 </script>
 </body>
 </html>
