@@ -1,0 +1,36 @@
+<h2>{{ title() }}</h2>
+
+@if (nothing(); as words) {
+  <p class="note">{{ words }}</p>
+}
+
+@for (card of cards(); track card.target.block.id) {
+  @let target = card.target;
+  <section
+    class="card"
+    [style.--topic]="colour(target.topic)"
+    [attr.aria-labelledby]="'review-' + target.block.id"
+  >
+    <h3 [id]="'review-' + target.block.id">{{ target.topic.name }}</h3>
+    <p class="note">{{ target.block.start }} · {{ duration(target.block.minutes) }}</p>
+
+    <button type="button" class="primary" (click)="finish(target)">Done after all</button>
+
+    @if (card.free; as free) {
+      <h4>Move to</h4>
+      @if (free.length > 0) {
+        <app-moment-list [moments]="free" [markFirst]="true" (picked)="move(target, $event)" />
+      } @else {
+        <p class="note">No free moment is left this week.</p>
+      }
+      <button type="button" aria-haspopup="dialog" (click)="pickMoment(target)">
+        Another day or time…
+      </button>
+    }
+
+    <h4>Not done</h4>
+    <app-not-done-reasons (skipped)="skip(target, $event)" />
+  </section>
+}
+
+<button type="button" class="close" (click)="close()">Close</button>

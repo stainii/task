@@ -151,6 +151,7 @@ describe('the status screen', () => {
     const screen = await render();
 
     expect(screen.querySelector('.toggle')?.textContent).toContain('when a focus block starts');
+    expect(screen.querySelector('.toggle')?.textContent).toContain('at 21:00');
   });
 
   it('turns it off again', async () => {

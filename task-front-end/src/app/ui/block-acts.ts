@@ -19,7 +19,7 @@ import { momentLabel } from './wording';
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
  *
- * It is one service, because the Focus screen and the sheet both tick off a block.
+ * It is one service, because the Focus screen, the sheet and the evening review all tick off a block.
  */
 @Injectable({ providedIn: 'root' })
 export class BlockActs {

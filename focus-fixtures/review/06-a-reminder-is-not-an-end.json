@@ -1,0 +1,13 @@
+{
+  "rule": "A reminder time does not say when a block ends, so a block with one is not asked about either.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 60,
+    "start": null,
+    "label": "Wednesday afternoon",
+    "reminder": "13:30"
+  },
+  "changes": [],
+  "askedAbout": false
+}

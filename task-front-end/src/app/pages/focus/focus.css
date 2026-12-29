@@ -47,6 +47,26 @@
   }
 }
 
+.review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--app-ink);
+  text-decoration: none;
+  background: var(--app-chip);
+  border: 1px solid var(--app-accent);
+  border-radius: 10px;
+}
+
+.review .go {
+  color: var(--app-accent);
+}
+
 app-rejected-changes {
   margin-top: 18px;
 }

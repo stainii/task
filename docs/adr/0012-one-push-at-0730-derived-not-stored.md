@@ -376,3 +376,13 @@ those five minutes counts as a restart. The server once booted with its clock ho
 at 18:00. Its `TTL` is the length of the block, where the 07:30 push keeps its own.
 
 A tap opens `/focus`. The one toggle on `/status` covers all three kinds.
+
+*Refined by [#111](https://github.com/stainii/task/issues/111):* the 21:00 push is one message with the topics of the
+open blocks. It asks only about blocks that ended by then, by the rule in
+[ADR-0023](0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+- A tap opens the review, on `/focus/review`.
+- It expires at midnight.
+- Before 20:59 the job sends nothing. A clock that is corrected, or a computer that slept, can make a timer fire at
+  another time of day. The job would then ask about blocks that are still to come. That evening has no push, and
+  the banner on Focus remains.

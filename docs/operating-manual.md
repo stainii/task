@@ -176,7 +176,7 @@ Angular PWA. The old `portal` stack it replaces is reference material only.
 |---|---|---|
 | `task` | `Task`, `TaskPatch`, status, importance, the sync endpoint | It is an aggregate. |
 | `template` | `TaskTemplate`, `TaskDefinition`, triggers, the due check | A second aggregate, which *creates* tasks but does not own them. |
-| `notification` | Web Push subscriptions, the 07:30 push, and the push at the start of a focus block | Talks to the outside world; nothing else may. |
+| `notification` | Web Push subscriptions, the 07:30 push, the push at the start of a focus block, and the 21:00 push about open blocks | Talks to the outside world; nothing else may. |
 | `migration` | the portal importer | Exists to be deleted after cutover. |
 | `contextmove` | the one-off command that moves tasks and templates to another context | Writes through `task` and `template`, and belongs to neither. |
 | `focus` | topics, the base week, the focus blocks planned from it, and what you did to them | Two aggregates of its own ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)). It depends on no other module. |
@@ -211,7 +211,7 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
 - **Focus changes** ([ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)) —
   `POST /api/focus-changes` is the only way a client changes **a focus block**. The changes wait in a
   second queue, beside the outbox, so neither holds up the other. There is no stream. The client
-  fetches this week and next week as a whole, every minute while Focus or Week is on screen. A block's status,
+  fetches this week and next week as a whole, every minute while Focus, Week or the evening review is on screen. A block's status,
   day and time are computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),

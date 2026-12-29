@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { BaseWeekPage } from './pages/base-week/base-week';
 import { Focus } from './pages/focus/focus';
 import { Overview } from './pages/overview/overview';
+import { Review } from './pages/review/review';
 import { Status } from './pages/status/status';
 import { TaskPage } from './pages/task/task-page';
 import { TemplateAuthoring } from './pages/template-authoring/template-authoring';
@@ -25,6 +26,8 @@ export const routes: Routes = [
   { path: '', component: Overview, title: 'Tasks' },
   { path: 'in/:value', component: Overview, title: 'Tasks' },
   { path: 'focus', component: Focus, title: 'Focus' },
+  // Where the 21:00 push lands.
+  { path: 'focus/review', component: Review, title: 'Review' },
   { path: 'week', component: Week, title: 'Week' },
   {
     path: 'week/base',

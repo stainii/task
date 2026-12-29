@@ -58,5 +58,7 @@ task:
     enabled: false
   block-push:
     enabled: false
+  evening-push:
+    enabled: false
   focus-planning:
     enabled: false

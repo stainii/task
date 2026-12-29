@@ -1,0 +1,24 @@
+{
+  "rule": "A block that was moved to today is asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-11",
+    "minutes": 60,
+    "start": "18:00",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "blockId": "00000000-0000-4000-8000-0000000000aa",
+      "dateTime": "2026-05-13T11:00:00Z",
+      "status": null,
+      "reason": null,
+      "day": "2026-05-13",
+      "start": "19:00",
+      "voids": null
+    }
+  ],
+  "askedAbout": true
+}

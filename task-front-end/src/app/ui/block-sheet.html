@@ -30,25 +30,11 @@
           <p class="note">{{ words }}</p>
         }
         @if (free().length > 0) {
-          <ul class="moments">
-            @for (moment of free(); track moment.day + moment.start) {
-              <li>
-                <button
-                  type="button"
-                  [class.first]="$first && needsNewMoment()"
-                  (click)="move(target, moment)"
-                >
-                  <span>{{ label(moment) }}</span>
-                  @if ($first && needsNewMoment()) {
-                    <span class="hint">first free moment</span>
-                  }
-                  @if (moment.costsFreeTime) {
-                    <span class="hint">costs free time</span>
-                  }
-                </button>
-              </li>
-            }
-          </ul>
+          <app-moment-list
+            [moments]="free()"
+            [markFirst]="needsNewMoment()"
+            (picked)="move(target, $event)"
+          />
         }
 
         <p class="note" id="block-sheet-pick">Or pick a day and time:</p>
@@ -75,12 +61,7 @@
 
       @if (target.status === 'OPEN') {
         <h3>Not doing this</h3>
-        <div class="reasons">
-          @for (reason of reasons; track reason[0]) {
-            <button type="button" (click)="skip(target, reason[0])">{{ reason[1] }}</button>
-          }
-          <button type="button" (click)="skip(target, null)">No reason</button>
-        </div>
+        <app-not-done-reasons (skipped)="skip(target, $event)" />
       }
     } @else {
       <h2 id="block-sheet-title">This block is gone</h2>

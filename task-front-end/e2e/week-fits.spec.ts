@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { SYNCED } from './app';
 
 /**
- * **The Week screen, the block sheet and the Base week screen fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ * **The Week screen, the block sheet, the Base week screen and the evening review fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
  *
  * This is geometry, so only a real browser can see it. The week comes from this file and not from the
  * server: the example base week has no long names, and no two blocks of one topic on one day. The service
@@ -59,12 +59,29 @@ test('the base week fits at 340px, with every kind of row open and the preview a
   expect(await sticksOut(page)).toEqual([]);
 });
 
+test('the evening review fits at 340px, and so does the banner that opens it', async ({ page }) => {
+  const json = aFullWeek();
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json }));
+  const evening = new Date();
+  evening.setHours(21, 30, 0, 0);
+  await page.clock.setFixedTime(evening);
+  await page.goto('/focus');
+  const banner = page.getByRole('link', { name: /still open/ });
+  await expect(banner).toBeVisible(SYNCED);
+  expect(await sticksOut(page)).toEqual([]);
+
+  await banner.click();
+  // The two of today with only a label are not asked about.
+  await expect(page.getByRole('region', { name: /Piano|Photography/ })).toHaveCount(3);
+  expect(await sticksOut(page)).toEqual([]);
+});
+
 /** What is wider than its box or than the screen. A name in the schedule may be cut off. */
 function sticksOut(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const wide = [
       ...document.querySelectorAll<HTMLElement>(
-        'html, nav.tabs, app-week *, app-block-sheet *, app-base-week *',
+        'html, nav.tabs, app-week *, app-block-sheet *, app-base-week *, app-focus *, app-review *',
       ),
     ]
       .filter((element) => element.closest('.visually-hidden') === null)

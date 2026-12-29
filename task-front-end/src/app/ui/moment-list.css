@@ -1,0 +1,32 @@
+ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 10px;
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.first {
+  border-color: var(--app-accent);
+}
+
+.first span:first-child {
+  color: var(--app-accent);
+}
+
+.hint {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--app-muted);
+}

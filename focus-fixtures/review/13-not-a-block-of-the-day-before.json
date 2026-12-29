@@ -1,0 +1,13 @@
+{
+  "rule": "An open block of the day before is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-12",
+    "minutes": 60,
+    "start": "18:00",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [],
+  "askedAbout": false
+}

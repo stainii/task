@@ -76,6 +76,9 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
     private StartingBlocks startingBlocks;
 
     @Autowired
+    private EveningReview eveningReview;
+
+    @Autowired
     private Clock clock;
 
     @Test
@@ -361,6 +364,22 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(startingAt(Instant.parse("2026-02-02T17:00:00Z"), topic)).isEmpty();
         assertThat(startingAt(Instant.parse("2026-02-07T12:30:00Z"), topic)).isEmpty();
         assertThat(startingAt(Instant.parse("2026-02-08T19:30:00Z"), topic)).hasSize(2);
+    }
+
+    /// Which blocks count is in `/focus-fixtures/review/`. This is about finding them, and naming their topics.
+    @Test
+    void theReviewNamesEachTopicOnceInTheOrderOfTheDay() {
+        var monday = LocalDate.of(2026, 2, 16);
+        var late = plannedTopic(monday, at(MONDAY, "19:00"));
+        var early = plannedTopic(monday, at(MONDAY, "07:15"), at(MONDAY, "20:00"));
+        var movedHere = plannedTopic(monday, at(SUNDAY, "18:00"));
+        send(move(blocksOf(movedHere).getFirst(), monday, "12:00")).expectStatus().isOk();
+        var closed = plannedTopic(monday, at(MONDAY, "18:00"));
+        send(change(blocksOf(closed).getFirst().id(), "DONE", null)).expectStatus().isOk();
+
+        assertThat(eveningReview.topicsToReviewOn(monday))
+                .filteredOn(name -> List.of(late.name(), early.name(), movedHere.name(), closed.name()).contains(name))
+                .containsExactly(early.name(), movedHere.name(), late.name());
     }
 
     /// The blocks of this topic that start in the minute up to and including this moment.

@@ -1,6 +1,7 @@
 package be.stijnhooft.task.backend.notification;
 
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
+import be.stijnhooft.task.backend.focus.EveningReview;
 import be.stijnhooft.task.backend.focus.StartingBlocks;
 import be.stijnhooft.task.backend.notification.StubPushService.Received;
 import be.stijnhooft.task.backend.notification.domain.PushSubscription;
@@ -56,6 +57,9 @@ class DailyPushIntegrationTest extends AbstractIntegrationTestCases {
 
     @MockitoBean
     private StartingBlocks startingBlocks;
+
+    @MockitoBean
+    private EveningReview eveningReview;
 
     private StubPushService pushService;
 

@@ -1,0 +1,13 @@
+{
+  "rule": "A block that ends at 21:00 is asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 45,
+    "start": "20:15",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [],
+  "askedAbout": true
+}

@@ -1,0 +1,20 @@
+/* A button that does something to a block. Shared by what stands on the block sheet and on the review. */
+
+button {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--app-ink);
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button:hover {
+    background: var(--app-chip);
+  }
+}

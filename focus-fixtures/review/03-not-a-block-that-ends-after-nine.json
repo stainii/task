@@ -1,0 +1,13 @@
+{
+  "rule": "A block that is still running at 21:00 is not asked about.",
+  "evening": "2026-05-13",
+  "block": {
+    "day": "2026-05-13",
+    "minutes": 46,
+    "start": "20:15",
+    "label": null,
+    "reminder": null
+  },
+  "changes": [],
+  "askedAbout": false
+}

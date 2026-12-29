@@ -19,6 +19,8 @@ export interface FocusScreen {
   readonly minute: Signal<Minute>;
   /** Reads the store again. */
   reload(): Promise<void>;
+  /** Does something to this block or task and reads the store again. A second tap in the meantime does nothing. */
+  once(id: string, act: () => Promise<void>): Promise<void>;
 }
 
 /**
@@ -51,6 +53,20 @@ export function focusScreen(read: () => Promise<void>): FocusScreen {
     }
   };
 
+  const busy = new Set<string>();
+  const once = async (id: string, act: () => Promise<void>) => {
+    if (busy.has(id)) {
+      return;
+    }
+    busy.add(id);
+    try {
+      await act();
+      await reload();
+    } finally {
+      busy.delete(id);
+    }
+  };
+
   effect(() => {
     sync.revision();
     void pending.run(reload);
@@ -72,7 +88,7 @@ export function focusScreen(read: () => Promise<void>): FocusScreen {
     document.removeEventListener('visibilitychange', tick);
   });
 
-  return { today: day.asReadonly(), minute: minute.asReadonly(), reload };
+  return { today: day.asReadonly(), minute: minute.asReadonly(), reload, once };
 }
 
 /** Why this day cannot be shown, in words. Null when it can, or when the store has not answered yet. */
