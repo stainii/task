@@ -663,6 +663,30 @@ describe('the Focus screen', () => {
       expect(clearButton()).toContain('Clear Reading');
     });
 
+    it('clears one block for a double tap, and the next one for a later tap', async () => {
+      await render(someWeeks({ topics: all, blocks: [workout, tonight] }), [bins]);
+
+      await tapInCard('Clear');
+      await tapInCard('Clear');
+      expect(await stateOf(workout)).toBe('OPEN 2026-05-13 19:00');
+
+      now = new Date(now.getTime() + 1_000);
+      await tapInCard('Clear');
+      expect(await stateOf(workout)).toBe('NOT_DONE TASKS_DUE_TODAY 2026-05-13 19:00');
+    });
+
+    it.each([
+      ['whose part of the day is still to come', 'Wednesday afternoon', null, true],
+      ['whose part of the day is over', 'Wednesday morning', null, false],
+      ['whose reminder is still to come', 'Wednesday evening', '18:00', true],
+      ['whose reminder has passed', 'Wednesday evening', '11:00', false],
+    ])('looks at a block with only a label %s', async (_, label, reminder, offered) => {
+      const block = aBlockWithoutTime(reading, label, { reminder });
+      await render(someWeeks({ topics: all, blocks: [block] }), [bins]);
+
+      expect(clearButton() !== undefined).toBe(offered);
+    });
+
     it('moves a block that may be rescheduled to the moment it named, and undo restores it', async () => {
       const allowedMoments = [
         anAllowedMoment({ weekday: 'SATURDAY', start: '10:00' }),

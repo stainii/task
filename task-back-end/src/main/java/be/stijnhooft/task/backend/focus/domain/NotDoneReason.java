@@ -9,6 +9,6 @@ public enum NotDoneReason {
 
     NOT_IN_THE_MOOD,
 
-    /// The block made room for them. The user cannot pick this one: it comes from the card on Focus.
+    /// The block made room for tasks that are due today. Only the card on Focus gives this reason.
     TASKS_DUE_TODAY
 }

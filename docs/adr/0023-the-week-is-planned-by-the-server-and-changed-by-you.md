@@ -82,11 +82,11 @@ sends no push. Overdue tasks do not raise the card, for ADR-0012's reason.
 
 - **A tasks block is left** while it is open and its time is not up. So a running one is left. One with only a label
   is left until its day is over.
-- **A later block** is open and has not begun. One with only a label has begun when its part of the day is over, as on
-  the line of the day.
+- **A later block** is open and has not begun. One with only a label has begun at its reminder, or without one
+  when its part of the day is over. That is its place on the line of the day.
 - After a swap, the topic a block has now decides both.
 - Between blocks of one topic, the earliest is offered first. After a tap the card offers the next one.
-- The first free moment may be later today. **A block that was moved today is not offered again**, because clearing
+- The first free moment may also be today, by the owner's choice. **A block that was moved today is not offered again**, because clearing
   could then go back and forth between two moments of the same day.
 - The user cannot pick *tasks due today* as a reason in the sheet or in the review.
 - A postponed task does not raise the card.

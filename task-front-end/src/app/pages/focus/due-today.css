@@ -50,7 +50,7 @@ li {
   overflow-wrap: anywhere;
 }
 
-.later {
+.not-now {
   color: var(--app-accent);
   background: none;
   border-color: transparent;

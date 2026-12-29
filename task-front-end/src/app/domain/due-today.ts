@@ -30,7 +30,7 @@ export interface Clearing {
  * The tasks that ask for time: due today, in the overview's order. There are none while a tasks block of today is
  * left. An overdue task does not ask, because it would ask every day.
  */
-export function tasksWithoutTime(
+export function tasksAskingForTime(
   weeks: FocusWeeks,
   tasks: readonly Task[],
   today: IsoDate,

@@ -18,7 +18,7 @@ import { LocalStore } from '../store/local-store';
 import { SyncService } from '../sync/sync';
 import { BlockSheets } from './block-sheets';
 import { Toasts, ToastOffer } from './toasts';
-import { blockName, momentLabel } from './wording';
+import { blockName, freeMomentLabel, momentLabel } from './wording';
 
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
@@ -122,8 +122,7 @@ export class BlockActs {
     if (free === undefined) {
       return this.act(target, fields, `${said}. No free moment is left this week.`);
     }
-    const cost = free.costsFreeTime ? ', which costs free time' : '';
-    const offered = `First free moment: ${momentLabel(free.day, free.start)}${cost}.`;
+    const offered = `First free moment: ${freeMomentLabel(free)}.`;
     return this.act(target, fields, `${said}. ${offered}`, (skipped) => ({
       label: 'Move there',
       take: () => {

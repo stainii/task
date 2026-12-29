@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { NOW } from '../../clock';
 import { IsoDate, today } from '../../domain/dates';
-import { Clearing, firstToClear, tasksWithoutTime } from '../../domain/due-today';
+import { Clearing, firstToClear, tasksAskingForTime } from '../../domain/due-today';
 import { blocksToReview, reviewHasStarted } from '../../domain/evening-review';
 import {
   BlockEntry,
@@ -51,6 +51,9 @@ import { DueToday } from './due-today';
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
 const TOP_TASKS = 3;
 
+/** How long the card ignores a tap after it cleared a block. */
+const DOUBLE_TAP_MS = 1_000;
+
 /** What a running block shows. */
 interface Running extends Progress {
   readonly tasks: readonly Task[];
@@ -81,6 +84,7 @@ export class Focus {
   /** Undefined until the store has answered, so the screen does not claim that nothing is planned. */
   private readonly weeks = signal<FocusWeeks | null | undefined>(undefined);
   private readonly tasks = signal<readonly Task[]>([]);
+  private clearedAt = 0;
   private readonly dueTodayHiddenOn = signal<IsoDate | null>(null);
 
   private readonly screen = focusScreen(async () => {
@@ -146,7 +150,7 @@ export class Focus {
     if (!weeks || whyNoWeek(weeks, day) !== null || this.dueTodayHiddenOn() === day) {
       return null;
     }
-    const tasks = tasksWithoutTime(weeks, this.tasks(), day, this.minute());
+    const tasks = tasksAskingForTime(weeks, this.tasks(), day, this.minute());
     return tasks.length === 0 ? null : { tasks, clearing: firstToClear(weeks, day, this.minute()) };
   });
 
@@ -250,7 +254,13 @@ export class Focus {
     return this.screen.once(entry.block.id, () => this.acts.finish(entry));
   }
 
-  protected clear(clearing: Clearing): Promise<void> {
+  /** The next offer comes in the same place, so the second half of a double tap must not take it. */
+  protected async clear(clearing: Clearing): Promise<void> {
+    const now = this.now().getTime();
+    if (Math.abs(now - this.clearedAt) < DOUBLE_TAP_MS) {
+      return;
+    }
+    this.clearedAt = now;
     return this.screen.once(clearing.target.block.id, () => this.acts.clear(clearing));
   }
 

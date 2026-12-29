@@ -34,7 +34,7 @@ import { blockName, clearingLabel, dueTodayLabel } from '../../ui/wording';
         <span class="note">{{ clearingLabel(clearing) }}</span>
       </button>
     }
-    <button type="button" class="later" (click)="hidden.emit()">Not now</button>
+    <button type="button" class="not-now" (click)="hidden.emit()">Not now</button>
   `,
   styleUrls: ['../../ui/act-button.css', './due-today.css'],
 })

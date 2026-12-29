@@ -11,6 +11,7 @@ import {
 import { swapPartnerOf } from '../domain/block-links';
 import { Clearing } from '../domain/due-today';
 import { NotDoneReason, PickedReason } from '../domain/focus-changes';
+import { FreeMoment } from '../domain/free-moments';
 import { Importance, Task } from '../domain/task';
 
 /**
@@ -118,6 +119,11 @@ export function momentLabel(day: IsoDate, start: string): string {
   return `${weekdayName(weekdayIndex(day))} ${start}`;
 }
 
+/** `Friday 20:30`, or `Friday 20:30, which costs free time`. */
+export function freeMomentLabel({ day, start, costsFreeTime }: FreeMoment): string {
+  return momentLabel(day, start) + (costsFreeTime ? ', which costs free time' : '');
+}
+
 /** `Friday 20:30`, `Saturday afternoon`, or `Wednesday, after the market` when the label does not name its day. */
 export function blockMoment({ day, start, label }: FocusBlock): string {
   if (start !== null) {
@@ -184,8 +190,7 @@ export function dueTodayLabel(count: number): string {
 /** What clearing a block does to it, said before the tap. */
 export function clearingLabel({ target, to }: Clearing): string {
   if (to !== null) {
-    const cost = to.costsFreeTime ? ', which costs free time' : '';
-    return `Moves to ${momentLabel(to.day, to.start)}${cost}`;
+    return `Moves to ${freeMomentLabel(to)}`;
   }
   return target.topic.whenMissed === 'LAPSE'
     ? 'Becomes not done'

@@ -90,14 +90,16 @@ test('the card about tasks due today fits at 340px, with a block to clear', asyn
   const json = aFullWeek();
   const topics = json.topics.map((topic) => ({ ...topic, givesWay: topic.id === 'long' }));
   await page.route('**/api/focus-weeks', (route) => route.fulfill({ json: { ...json, topics } }));
-  const morning = new Date();
-  morning.setHours(8, 30, 0, 0);
-  await page.clock.setFixedTime(morning);
+  // The time stands still, and two patches of the same moment have no order. So every act gets its own minute.
+  const morningAt = (minute: number) =>
+    page.clock.setFixedTime(new Date(new Date().setHours(8, minute, 0, 0)));
+  await morningAt(30);
 
   // The tasks come from the server, so this one is made in the app and completed at the end.
   const task = uniqueName('Photographyequipmentmaintenance and everything around it');
   await openApp(page);
   await capture(page, task);
+  await morningAt(31);
   await page.locator('.created').getByRole('button', { name: 'due today' }).click();
 
   await page.getByRole('link', { name: 'Focus' }).click();
@@ -106,6 +108,7 @@ test('the card about tasks due today fits at 340px, with a block to clear', asyn
   await expect(card.getByRole('button', { name: /^Clear Photography/ })).toBeVisible();
   expect(await sticksOut(page)).toEqual([]);
 
+  await morningAt(32);
   await card.getByRole('button', { name: `Complete: ${task}` }).click();
   await expect(card.getByText(task)).toBeHidden();
 });

@@ -539,8 +539,8 @@ Resolved in [#67](https://github.com/stainii/task/issues/67),
 rule for a missed block: offer a free moment in the same week, or let it lapse. A topic is active or
 paused. A removed topic is hidden, but the blocks it had stay.
 
-It also says which open tasks its blocks show: none, those of one **context**, or the rest. And it
-says whether its blocks **give way** to tasks that are due today. It may have **ideas**: short texts about what to
+It also says which open tasks its blocks show: none, those of one **context**, or the rest. A block of
+the topic that shows the rest is a **tasks block**. And it says whether its blocks **give way** to tasks that are due today. It may have **ideas**: short texts about what to
 do, of which a block shows one.
 
 A topic is not a **context**, which is a label on a task. It is not a **goal** either: it only shows
