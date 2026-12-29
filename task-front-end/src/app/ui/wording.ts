@@ -9,7 +9,8 @@ import {
   WEEKDAYS,
 } from '../domain/focus';
 import { swapPartnerOf } from '../domain/block-links';
-import { NotDoneReason } from '../domain/focus-changes';
+import { Clearing } from '../domain/due-today';
+import { NotDoneReason, PickedReason } from '../domain/focus-changes';
 import { Importance, Task } from '../domain/task';
 
 /**
@@ -163,11 +164,33 @@ function whyLeftUndone(now: BlockNow, today: IsoDate): 'missed' | 'not done' | n
   return isMissed(now, today) ? 'missed' : now.status === 'NOT_DONE' ? 'not done' : null;
 }
 
-export const REASON_LABELS: Record<NotDoneReason, string> = {
+/** The reasons to pick from, in the order of their buttons. */
+export const PICKED_REASON_LABELS: Record<PickedReason, string> = {
   FAMILY: 'Family',
   SOMETHING_ELSE: 'Something else',
   NOT_IN_THE_MOOD: 'Not in the mood',
 };
+
+export const REASON_LABELS: Record<NotDoneReason, string> = {
+  ...PICKED_REASON_LABELS,
+  TASKS_DUE_TODAY: 'Tasks due today',
+};
+
+/** `2 tasks are due today`. */
+export function dueTodayLabel(count: number): string {
+  return `${plural(count, 'task')} ${count === 1 ? 'is' : 'are'} due today`;
+}
+
+/** What clearing a block does to it, said before the tap. */
+export function clearingLabel({ target, to }: Clearing): string {
+  if (to !== null) {
+    const cost = to.costsFreeTime ? ', which costs free time' : '';
+    return `Moves to ${momentLabel(to.day, to.start)}${cost}`;
+  }
+  return target.topic.whenMissed === 'LAPSE'
+    ? 'Becomes not done'
+    : 'Becomes not done, because no free moment is left this week';
+}
 
 /** `Monday` for 0. */
 export function weekdayName(index: number): string {

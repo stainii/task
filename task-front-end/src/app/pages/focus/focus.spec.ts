@@ -4,13 +4,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../../clock';
-import { FocusWeeks, NO_LINKS } from '../../domain/focus';
+import { blocksNow, FocusBlock, FocusWeeks, NO_LINKS } from '../../domain/focus';
 import {
   aBlock,
   aBlockWithoutTime,
   aChange,
   aDefinition,
   aQueuedChange,
+  anAllowedMoment,
   aTopic,
   someFixedHours,
   someWeeks,
@@ -498,11 +499,11 @@ describe('the Focus screen', () => {
 
     it('completes it today, and the next one moves up', async () => {
       await render(weeks, songs);
-      expect(texts('.task')).toEqual(['First', 'Second', 'Third']);
+      expect(texts('.tasks .task')).toEqual(['First', 'Second', 'Third']);
 
       await tap('Complete: First');
 
-      expect(texts('.task')).toEqual(['Second', 'Third', 'Fourth']);
+      expect(texts('.tasks .task')).toEqual(['Second', 'Third', 'Fourth']);
       expect(texts('.when')).toEqual(['1 h · 1 task done']);
       const completed = await TestBed.inject(LocalStore).task(songs[0].id);
       expect(completed?.status).toBe('COMPLETED');
@@ -512,7 +513,7 @@ describe('the Focus screen', () => {
       expect(offer().correction?.on).toBe('2026-05-13');
       await undo();
 
-      expect(texts('.task')).toEqual(['First', 'Second', 'Third']);
+      expect(texts('.tasks .task')).toEqual(['First', 'Second', 'Third']);
       expect(texts('.when')).toEqual(['1 h']);
     });
 
@@ -532,9 +533,208 @@ describe('the Focus screen', () => {
 
       await moveTo(at('19:00'));
 
-      expect(texts('.task')).toEqual([]);
+      expect(texts('.tasks .task')).toEqual([]);
       expect(texts('.block')).toEqual(['18:00 Piano 1 h · 1 task done Done']);
       expect(texts('.block.done')).toEqual([]);
+    });
+  });
+
+  describe('the card about tasks that are due today', () => {
+    const chores = aTopic({ name: 'Tasks', shows: 'REST' });
+    const reading = aTopic({ name: 'Reading', givesWay: true });
+    const sport = aTopic({ name: 'Sport', givesWay: true, whenMissed: 'RESCHEDULE' });
+    /** Highest priority first. */
+    const all = [piano, chores, sport, reading];
+    const dueToday = (name: string) => aTask({ name, dueDate: '2026-05-13' });
+    const bins = dueToday('Bins');
+    const tonight = aBlock(reading, { start: '20:00' });
+    const workout = aBlock(sport, { start: '19:00' });
+
+    const card = () => texts('app-due-today')[0];
+    const lines = () => texts('app-due-today li');
+    const clearButton = () => texts('app-due-today .clear')[0];
+
+    async function tapInCard(name: string): Promise<void> {
+      const found = [...element().querySelectorAll<HTMLButtonElement>('app-due-today button')].find(
+        (one) => one.textContent?.includes(name),
+      );
+      if (found === undefined) {
+        throw new Error(`The card has no button "${name}".`);
+      }
+      found.click();
+      await settle();
+    }
+
+    async function stateOf(block: FocusBlock): Promise<string> {
+      const weeks = await TestBed.inject(LocalStore).focusWeeks();
+      const found = blocksNow(weeks!).find((one) => one.block.id === block.id)!;
+      const { day, start } = found.block;
+      return [found.status, found.reason, day, start].filter(Boolean).join(' ');
+    }
+
+    it('lists them in the order of the overview, and goes when the last one is done', async () => {
+      await render(someWeeks({ topics: all }), [
+        aTask({ name: 'Bins', dueDate: '2026-05-13', importance: 'NOT_SO_IMPORTANT' }),
+        aTask({ name: 'Tax', dueDate: '2026-05-13', importance: 'VERY_IMPORTANT' }),
+        aTask({ name: 'Late', dueDate: '2026-05-12' }),
+        aTask({ name: 'Tomorrow', dueDate: '2026-05-14' }),
+        aTask({ name: 'Postponed', dueDate: '2026-05-13', startDate: '2026-05-14' }),
+      ]);
+      expect(texts('app-due-today h2')).toEqual(['2 tasks are due today']);
+      expect(lines()).toEqual(['Tax', 'Bins']);
+
+      await tap('Complete: Tax');
+      expect(lines()).toEqual(['Bins']);
+      await tap('Complete: Bins');
+      expect(card()).toBeUndefined();
+
+      await undo();
+      expect(lines()).toEqual(['Bins']);
+    });
+
+    it('is not there for an overdue task alone', async () => {
+      await render(someWeeks({ topics: all, blocks: [tonight] }), [
+        aTask({ dueDate: '2026-05-12' }),
+      ]);
+
+      expect(card()).toBeUndefined();
+    });
+
+    it.each([
+      ['is not over yet', {}, false],
+      ['is running', { start: '11:30' }, false],
+      ['is over', { start: '11:00' }, true],
+      ['has only a label', { start: null, label: 'Wednesday evening' }, false],
+      ['is on another day', { day: '2026-05-14' }, true],
+    ])('looks at the tasks block: it %s', async (_, place, shown) => {
+      await render(someWeeks({ topics: all, blocks: [aBlock(chores, place)] }), [bins]);
+
+      expect(card() !== undefined).toBe(shown);
+    });
+
+    it('comes back when the tasks block of today is closed or its time is up', async () => {
+      await render(someWeeks({ topics: all, blocks: [aBlock(chores)] }), [bins]);
+      expect(card()).toBeUndefined();
+
+      await tap('Done: Tasks');
+      expect(lines()).toEqual(['Bins']);
+      await undo();
+      expect(card()).toBeUndefined();
+
+      await moveTo(at('19:00'));
+      expect(lines()).toEqual(['Bins']);
+    });
+
+    it('knows the topic of a tasks block after a swap', async () => {
+      const block = aBlock(piano);
+      const tasksTomorrow = aBlock(chores, { day: '2026-05-14' });
+      const changes = [aChange({ blockId: block.id, status: null, swapsWith: tasksTomorrow.id })];
+      await render(someWeeks({ topics: all, blocks: [block, tasksTomorrow], changes }), [bins]);
+
+      expect(card()).toBeUndefined();
+    });
+
+    it('offers no block when none gives way', async () => {
+      const blocks = [
+        aBlock(piano, { start: '20:00' }),
+        aBlock(reading, { start: '11:30' }),
+        aBlock(reading, { day: '2026-05-14' }),
+      ];
+      await render(someWeeks({ topics: all, blocks }), [bins]);
+
+      expect(lines()).toEqual(['Bins']);
+      expect(clearButton()).toBeUndefined();
+    });
+
+    it('offers the lowest priority first, and then the next one', async () => {
+      await render(someWeeks({ topics: all, blocks: [workout, tonight] }), [bins]);
+      expect(clearButton()).toBe('Clear Reading, Wednesday 20:00 Becomes not done');
+
+      await tapInCard('Clear Reading');
+
+      expect(await stateOf(tonight)).toBe('NOT_DONE TASKS_DUE_TODAY 2026-05-13 20:00');
+      expect(await stateOf(workout)).toBe('OPEN 2026-05-13 19:00');
+      expect(texts('.block.not-done .when')).toEqual(['1 h · tasks due today']);
+      expect(clearButton()).toContain('Clear Sport, Wednesday 19:00');
+      expect(TestBed.inject(SyncService).queued()).toBe(1);
+
+      await undo();
+      expect(await stateOf(tonight)).toBe('OPEN 2026-05-13 20:00');
+      expect(clearButton()).toContain('Clear Reading');
+    });
+
+    it('moves a block that may be rescheduled to the moment it named, and undo restores it', async () => {
+      const allowedMoments = [
+        anAllowedMoment({ weekday: 'SATURDAY', start: '10:00' }),
+        anAllowedMoment({ weekday: 'FRIDAY', start: '20:30', costsFreeTime: true }),
+      ];
+      await render(someWeeks({ topics: all, blocks: [workout], allowedMoments }), [bins]);
+      expect(clearButton()).toBe(
+        'Clear Sport, Wednesday 19:00 Moves to Friday 20:30, which costs free time',
+      );
+
+      await tapInCard('Clear Sport');
+
+      expect(await stateOf(workout)).toBe('OPEN 2026-05-15 20:30');
+      expect(offer().what).toBe('Moved — Sport, Friday 20:30');
+      expect(clearButton()).toBeUndefined();
+      expect(TestBed.inject(SyncService).queued()).toBe(1);
+
+      await undo();
+      expect(await stateOf(workout)).toBe('OPEN 2026-05-13 19:00');
+      expect(clearButton()).toContain('Clear Sport');
+    });
+
+    it('skips such a block when no moment is free', async () => {
+      await render(someWeeks({ topics: all, blocks: [workout] }), [bins]);
+      expect(clearButton()).toBe(
+        'Clear Sport, Wednesday 19:00 Becomes not done, because no free moment is left this week',
+      );
+
+      await tapInCard('Clear Sport');
+
+      expect(await stateOf(workout)).toBe('NOT_DONE TASKS_DUE_TODAY 2026-05-13 19:00');
+      expect(offer().what).toBe('Not done — Sport');
+    });
+
+    it('leaves a block alone that was moved within today, and offers the next one', async () => {
+      const allowedMoments = [
+        anAllowedMoment({ weekday: 'WEDNESDAY', start: '19:00', topicId: sport.id }),
+        anAllowedMoment({ weekday: 'WEDNESDAY', start: '21:00', topicId: sport.id }),
+      ];
+      const topicsNow = [piano, chores, reading, sport];
+      const blocks = [workout, tonight];
+      await render(someWeeks({ topics: topicsNow, blocks, allowedMoments }), [bins]);
+
+      await tapInCard('Clear Sport');
+
+      expect(await stateOf(workout)).toBe('OPEN 2026-05-13 21:00');
+      expect(clearButton()).toContain('Clear Reading');
+    });
+
+    it('stays away until the next day after "Not now", also when the screen opens again', async () => {
+      const weeks = someWeeks({ topics: all, blocks: [tonight] });
+      const tasks = [bins, aTask({ name: 'Tax', dueDate: '2026-05-14' })];
+      await render(weeks, tasks);
+
+      await tapInCard('Not now');
+      expect(card()).toBeUndefined();
+      expect(await stateOf(tonight)).toBe('OPEN 2026-05-13 20:00');
+      expect(TestBed.inject(SyncService).queued()).toBe(0);
+
+      fixture.destroy();
+      await render(null);
+      await moveTo(at('23:59'));
+      expect(card()).toBeUndefined();
+
+      await moveTo(at('00:00', '2026-05-14'));
+      expect(lines()).toEqual(['Tax']);
+    });
+
+    it('says nothing while this device does not know the blocks of today', async () => {
+      await render(someWeeks({ monday: '2026-04-27', topics: all }), [bins]);
+
+      expect(card()).toBeUndefined();
     });
   });
 

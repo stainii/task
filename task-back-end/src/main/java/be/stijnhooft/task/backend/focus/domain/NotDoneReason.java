@@ -7,5 +7,8 @@ public enum NotDoneReason {
 
     SOMETHING_ELSE,
 
-    NOT_IN_THE_MOOD
+    NOT_IN_THE_MOOD,
+
+    /// The block made room for them. The user cannot pick this one: it comes from the card on Focus.
+    TASKS_DUE_TODAY
 }

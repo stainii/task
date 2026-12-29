@@ -595,13 +595,22 @@ Resolved in [#108](https://github.com/stainii/task/issues/108),
 and either a start time or a label such as "Saturday afternoon".
 
 A block is *open*, *done*, *not done* or *replaced*. *Not done* may carry a reason: family, something else,
-or not in the mood. *Replaced* means
+not in the mood, or tasks due today. The last one only comes from **clearing** the block. *Replaced* means
 that another block counted for it, and it counts as done in the week. An open block is **missed** once
 its day is over; that is computed and never stored.
 
 A block is not a task. A task is finished; a block passes.
 
 Resolved in [#104](https://github.com/stainii/task/issues/104),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
+### Clearing
+
+**Taking a later focus block of today away, to make room for tasks that are due today.** Focus offers it on a card, when
+such a task is open and no tasks block is left today. Only a block whose **topic** gives way can be cleared, lowest
+priority first. The block moves to its first **free moment**, or it becomes *not done*.
+
+Resolved in [#113](https://github.com/stainii/task/issues/113),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
 ### Evening review

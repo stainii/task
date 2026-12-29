@@ -20,6 +20,7 @@ import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -213,6 +214,16 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
         send(reopened).expectStatus().isOk();
 
         assertThat(statusOf(block)).isEqualTo(BlockStatus.OPEN);
+    }
+
+    @ParameterizedTest
+    @EnumSource(NotDoneReason.class)
+    void everyReasonIsStored(NotDoneReason reason) {
+        var block = plannedBlock();
+
+        send(with(change(block.id(), "NOT_DONE", null), "reason", reason)).expectStatus().isOk();
+
+        assertThat(outcomeOf(block).reason()).isEqualTo(reason);
     }
 
     @Test

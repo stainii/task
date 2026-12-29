@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { NOW } from '../clock';
 import { replacementsFor } from '../domain/block-links';
 import { IsoDate, today } from '../domain/dates';
+import { Clearing } from '../domain/due-today';
 import { BlockNow, minuteAt } from '../domain/focus';
 import {
   blockChange,
@@ -97,6 +98,17 @@ export class BlockActs {
       target.status === 'OPEN' ? { day, start } : { status: 'OPEN', day, start },
       `Moved — ${target.topic.name}, ${momentLabel(day, start)}`,
     );
+  }
+
+  /** Makes room for the tasks that are due today, in the way the card said before the tap. */
+  clear({ target, to }: Clearing): Promise<void> {
+    return to === null
+      ? this.act(
+          target,
+          { status: 'NOT_DONE', reason: 'TASKS_DUE_TODAY' },
+          `Not done — ${target.topic.name}`,
+        )
+      : this.move(target, to);
   }
 
   /** Says that a block will not be done. When its topic wants that, it offers the first free moment. */

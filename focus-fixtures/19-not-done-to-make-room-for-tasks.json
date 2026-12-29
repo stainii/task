@@ -1,0 +1,24 @@
+{
+  "rule": "A block that made room for tasks that are due today is not done, for that reason.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "NOT_DONE",
+      "reason": "TASKS_DUE_TODAY",
+      "day": null,
+      "start": null,
+      "replaces": null,
+      "swapsWith": null,
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "NOT_DONE",
+    "reason": "TASKS_DUE_TODAY",
+    "day": null,
+    "start": null,
+    "replaces": null
+  }
+}

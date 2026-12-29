@@ -20,6 +20,16 @@
   </a>
 }
 
+@if (dueToday(); as due) {
+  <app-due-today
+    [tasks]="due.tasks"
+    [clearing]="due.clearing"
+    (completed)="complete($event)"
+    (cleared)="clear($event)"
+    (hidden)="hideDueToday()"
+  />
+}
+
 <app-rejected-changes [changes]="refused()" (retry)="retry($event)" (discard)="discard($event)" />
 
 @if (counts().length > 0) {

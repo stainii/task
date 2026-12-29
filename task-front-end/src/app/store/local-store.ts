@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import { IsoDate } from '../domain/dates';
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
 import { AllowedMoment, FocusWeeks, NO_LINKS, Topic } from '../domain/focus';
@@ -634,6 +635,15 @@ export class LocalStore {
 
   async setPushWanted(wanted: boolean): Promise<void> {
     await this.putMeta('pushWanted', wanted);
+  }
+
+  /** The day for which the user said "Not now" to the card about tasks due today, on this device. */
+  async dueTodayHiddenOn(): Promise<IsoDate | null> {
+    return (await this.meta<IsoDate>('dueTodayHiddenOn')) ?? null;
+  }
+
+  async setDueTodayHiddenOn(day: IsoDate): Promise<void> {
+    await this.putMeta('dueTodayHiddenOn', day);
   }
 
   private async meta<T>(key: string): Promise<T | undefined> {
