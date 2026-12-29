@@ -101,9 +101,9 @@
           }
         </div>
 
-        @if (missedPartner(entry); as swap) {
-          <button type="button" class="swap" (click)="this.swap(entry, swap.partner)">
-            {{ swap.label }}
+        @if (pickOffer(entry); as offer) {
+          <button type="button" class="swap" (click)="swap(entry, offer.partner)">
+            {{ offer.label }}
           </button>
         }
         @if (showsIdea(entry)) {

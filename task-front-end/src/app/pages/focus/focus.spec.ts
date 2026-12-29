@@ -446,7 +446,10 @@ describe('the Focus screen', () => {
     expect(texts('.review')).toEqual([]);
   });
 
-  it('asks which of a pair to do when the first one was missed, and swaps with one tap', async () => {
+  it.each([
+    { words: 'missed', answers: [] },
+    { words: 'not done', answers: ['NOT_DONE'] as const },
+  ])('asks which of a pair to do when the first one was $words', async ({ words, answers }) => {
     const pairOf = (id: string, swapsWith: string) => [
       aDefinition({ id, links: { ...NO_LINKS, swapsWith } }),
     ];
@@ -456,15 +459,16 @@ describe('the Focus screen', () => {
     ];
     const missed = aBlock(piano, { definitionId: 'piano', day: '2026-05-12' });
     const tonight = aBlock(running, { definitionId: 'running' });
-    await render(someWeeks({ topics: pair, blocks: [missed, tonight] }));
-    expect(texts('.swap')).toEqual(['Do Piano instead. It was missed on Tuesday']);
+    const changes = answers.map((status) => aChange({ blockId: missed.id, status }));
+    await render(someWeeks({ topics: pair, blocks: [missed, tonight], changes }));
+    expect(texts('.swap')).toEqual([`Do Piano instead. It was ${words} on Tuesday`]);
 
     element().querySelector<HTMLButtonElement>('.swap')?.click();
     await settle();
 
     expect(texts('.block h3')).toEqual(['Piano']);
     expect(texts('.when')).toEqual(['1 h · swapped']);
-    expect(texts('.swap')).toEqual(['Do Running instead. It was missed on Tuesday']);
+    expect(texts('.swap')).toEqual([`Do Running instead. It was ${words} on Tuesday`]);
     await undo();
     expect(texts('.block h3')).toEqual(['Running']);
   });

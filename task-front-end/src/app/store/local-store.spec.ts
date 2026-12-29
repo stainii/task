@@ -457,6 +457,17 @@ describe('the local store', () => {
       expect(await store.refusedFocusChanges()).toEqual([{ ...FIRST, status: 404 }]);
     });
 
+    it('reads a refused change from before a block could swap', async () => {
+      const { id, blockId, dateTime, status, reason, day, start, voids } = aChange();
+      const old = { id, blockId, dateTime, status, reason, day, start, voids };
+      const queued = aQueuedChange({ change: old as FocusChange });
+      await store.recordFocusChange(queued);
+      await store.focusChangeRefused(queued, 400);
+
+      const [{ change }] = await store.refusedFocusChanges();
+      expect(change).toEqual({ ...old, replaces: null, swapsWith: null });
+    });
+
     it('queues a refused change again, at the back', async () => {
       await store.recordFocusChange(FIRST);
       await store.focusChangeRefused(FIRST, 400);

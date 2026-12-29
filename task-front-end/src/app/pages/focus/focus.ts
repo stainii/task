@@ -20,7 +20,6 @@ import {
   topicCounts,
   weekOf,
 } from '../../domain/focus';
-import { swapPartnerOf } from '../../domain/block-links';
 import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
@@ -41,7 +40,8 @@ import {
   durationLabel,
   openBlocksLabel,
   REASON_LABELS,
-  swapLabel,
+  SwapOffer,
+  swapOffer,
   tasksDoneLabel,
   weekdayName,
 } from '../../ui/wording';
@@ -208,15 +208,13 @@ export class Focus {
   }
 
   /**
-   * The other block of its pair, when that one was missed and this one is still to come. So the card asks which of
-   * the two to do. In every other case only the sheet offers a swap.
+   * A swap with the other block of its pair, when that one was missed or not done and this one is still to come. So
+   * the card asks which of the two to do. In every other case only the sheet offers a swap.
    */
-  protected missedPartner(entry: BlockEntry): { partner: BlockNow; label: string } | null {
+  protected pickOffer(entry: BlockEntry): SwapOffer | null {
     const weeks = this.weeks();
-    const partner = weeks ? swapPartnerOf(weeks, entry, this.today()) : null;
-    return partner !== null && isMissed(partner, this.today())
-      ? { partner, label: swapLabel(entry, partner, this.today()) }
-      : null;
+    const offer = weeks ? swapOffer(weeks, entry, this.today()) : null;
+    return offer?.partnerUndone ? offer : null;
   }
 
   protected swap(entry: BlockEntry, partner: BlockNow): Promise<void> {

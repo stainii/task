@@ -464,6 +464,37 @@ describe('the block sheet', () => {
         expect(button('Do this on Saturday morning, instead of Running')).toBeDefined();
       });
 
+      it('lets you pick on the second moment as well when the first was not done', async () => {
+        const skippedRun = { ...run, day: '2026-05-12' };
+        const changes = [aChange({ blockId: run.id, status: 'NOT_DONE', reason: 'FAMILY' })];
+        await open({ ...pair(skippedRun, later), changes }, later);
+
+        await tap('Do Running instead. It was not done on Tuesday');
+
+        expect(await topicsOf(skippedRun, later)).toEqual(['Piano', 'Running']);
+        expect(await statuses(skippedRun, later)).toEqual(['NOT_DONE FAMILY', 'OPEN']);
+        await openAgain(skippedRun);
+        expect(button('Do this on Saturday morning, instead of Running')).toBeDefined();
+      });
+
+      it('is not offered when the second one was not done', async () => {
+        const changes = [aChange({ blockId: later.id, status: 'NOT_DONE' })];
+        await open({ ...pair(run, later), changes }, run);
+
+        expect(texts('h3')).not.toContain('Swap for this week');
+      });
+
+      it('goes back after the link between the two is gone from the base week', async () => {
+        const changes = [aChange({ blockId: run.id, status: null, swapsWith: later.id })];
+        const weeks = pair(run, later);
+        const topics = weeks.topics.map((topic) => ({ ...topic, definitions: [] }));
+        await open({ ...weeks, topics, changes }, run);
+
+        await tap('Swap with Running, Saturday morning');
+
+        expect(await topicsOf(run, later)).toEqual(['Running', 'Piano']);
+      });
+
       it('is not offered when one is closed, or when both are over', async () => {
         const changes = [aChange({ blockId: later.id })];
         await open({ ...pair(run, later), changes }, run);

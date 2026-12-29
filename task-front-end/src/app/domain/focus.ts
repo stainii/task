@@ -233,7 +233,7 @@ function partnersAmong(
 }
 
 /** Whether a block counts as done in the week: it is done, or another one counted for it. */
-export function countsAsDone(status: StatusNow): boolean {
+export function countsAsDone(status: StatusNow | 'MISSED' | 'PLANNED'): boolean {
   return status === 'DONE' || status === 'REPLACED';
 }
 

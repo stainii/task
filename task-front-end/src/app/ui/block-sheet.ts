@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 
 import { IsoDate } from '../domain/dates';
-import { Replacements, replacementsFor, swapPartnerOf } from '../domain/block-links';
+import { Replacements, replacementsFor } from '../domain/block-links';
 import {
   BlockNow,
   blocksNow,
@@ -29,11 +29,11 @@ import { focusScreen } from './focus-screen';
 import { MomentList } from './moment-list';
 import { NotDoneReasons } from './not-done-reasons';
 import {
-  blockMoment,
+  blockName,
   dateLabel,
   durationLabel,
   REASON_LABELS,
-  swapLabel,
+  swapOffer,
   weekdayName,
 } from './wording';
 
@@ -106,10 +106,7 @@ export class BlockSheet {
   protected readonly swap = computed(() => {
     const weeks = this.weeks();
     const target = this.target();
-    const partner = weeks && target ? swapPartnerOf(weeks, target, this.screen.today()) : null;
-    return target && partner
-      ? { partner, label: swapLabel(target, partner, this.screen.today()) }
-      : null;
+    return weeks && target ? swapOffer(weeks, target, this.screen.today()) : null;
   });
 
   /** `Wednesday 13 May, 18:00 · 1 h`. */
@@ -133,11 +130,11 @@ export class BlockSheet {
     const target = this.target();
     if (target?.status === 'DONE') {
       const other = this.all().find(({ block }) => block.id === target.replaces);
-      return other === undefined ? 'Done' : `Done, and counts for ${this.said(other)}`;
+      return other === undefined ? 'Done' : `Done, and counts for ${blockName(other)}`;
     }
     if (target?.status === 'REPLACED') {
       const by = this.replacedBy();
-      return by === undefined ? 'Replaced' : `Replaced by ${this.said(by)}`;
+      return by === undefined ? 'Replaced' : `Replaced by ${blockName(by)}`;
     }
     if (target?.status === 'NOT_DONE') {
       const reason =
@@ -209,10 +206,7 @@ export class BlockSheet {
 
   protected readonly countsAsDone = countsAsDone;
 
-  /** `Piano, Friday 20:00`. */
-  protected said({ topic, block }: BlockNow): string {
-    return `${topic.name}, ${blockMoment(block)}`;
-  }
+  protected readonly nameOf = blockName;
 
   protected valueOf(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;

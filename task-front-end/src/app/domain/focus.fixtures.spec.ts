@@ -2,21 +2,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { blocksNow, FocusBlock } from './focus';
-import { FocusChange, StatusNow } from './focus-changes';
+import { BlockNow, blocksNow, FocusBlock } from './focus';
+import { FocusChange } from './focus-changes';
 import { aBlock, aTopic, someWeeks } from './focus.mother';
 
 /** Runs `/focus-fixtures/together/` against the TypeScript rules. The back end runs the same files. */
 
 const FIXTURES = resolve(process.cwd(), '..', 'focus-fixtures', 'together');
 
-type Ids = Pick<FocusBlock, 'id' | 'definitionId' | 'topicId'>;
+type Planned = Pick<FocusBlock, 'id' | 'definitionId' | 'topicId' | 'day' | 'start'>;
 
 interface Fixture {
   readonly rule: string;
-  readonly blocks: readonly Ids[];
+  readonly blocks: readonly Planned[];
   readonly changes: readonly FocusChange[];
-  readonly expected: readonly (Ids & { readonly status: StatusNow })[];
+  readonly expected: readonly (Planned & Pick<BlockNow, 'status' | 'reason'>)[];
 }
 
 describe('the shared fixtures for blocks that say something about each other', () => {
@@ -31,7 +31,7 @@ describe('the shared fixtures for blocks that say something about each other', (
 
     it(`${file}: ${fixture.rule}`, () => {
       const topics = fixture.blocks.map(({ topicId }) => aTopic({ id: topicId }));
-      const blocks = fixture.blocks.map((ids) => aBlock(topics[0], ids));
+      const blocks = fixture.blocks.map((planned) => aBlock(topics[0], planned));
       const { changes, expected } = fixture;
       const reversed = [...changes].reverse();
       const rotated = [...changes.slice(-1), ...changes.slice(0, -1)];
@@ -40,10 +40,15 @@ describe('the shared fixtures for blocks that say something about each other', (
         const now = blocksNow(someWeeks({ topics, blocks, changes: arrived }));
 
         expect(
-          now.map(({ block: { id, definitionId, topicId }, status, reason }) => {
-            expect(status === 'NOT_DONE' || reason === null).toBe(true);
-            return { id, status, definitionId, topicId };
-          }),
+          now.map(({ block: { id, definitionId, topicId, day, start }, status, reason }) => ({
+            id,
+            status,
+            reason,
+            definitionId,
+            topicId,
+            day,
+            start,
+          })),
         ).toEqual(expected);
       }
     });

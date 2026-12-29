@@ -17,7 +17,7 @@ import { LocalStore } from '../store/local-store';
 import { SyncService } from '../sync/sync';
 import { BlockSheets } from './block-sheets';
 import { Toasts, ToastOffer } from './toasts';
-import { blockMoment, momentLabel } from './wording';
+import { blockName, momentLabel } from './wording';
 
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
@@ -48,11 +48,11 @@ export class BlockActs {
   }
 
   /** Ticks off a block that counts for another one as well. It is one change, so one undo restores both. */
-  finishFor(target: BlockNow, { block, topic }: BlockNow): Promise<void> {
+  finishFor(target: BlockNow, other: BlockNow): Promise<void> {
     return this.act(
       target,
-      { status: 'DONE', replaces: block.id },
-      `Done — ${target.topic.name}. Counts for ${topic.name}, ${blockMoment(block)}.`,
+      { status: 'DONE', replaces: other.block.id },
+      `Done — ${target.topic.name}. Counts for ${blockName(other)}.`,
     );
   }
 

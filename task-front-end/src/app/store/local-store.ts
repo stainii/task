@@ -440,7 +440,9 @@ export class LocalStore {
     const refused = await request<RefusedFocusChange[]>(
       db.transaction('focusRefusals').objectStore('focusRefusals').getAll(),
     );
-    return refused.sort((a, b) => Date.parse(a.change.dateTime) - Date.parse(b.change.dateTime));
+    return refused
+      .map((one) => ({ ...one, change: complete(one.change) }))
+      .sort((a, b) => Date.parse(a.change.dateTime) - Date.parse(b.change.dateTime));
   }
 
   /** Queues a refused change again, behind what waits already. An unknown id is a no-op. */

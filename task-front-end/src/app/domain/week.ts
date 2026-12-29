@@ -1,5 +1,6 @@
 import { IsoDate } from './dates';
 import {
+  countsAsDone,
   DayEntry,
   dayLine,
   END_OF_DAY,
@@ -54,7 +55,7 @@ export function weekRows(
     const blocks = own.flatMap((day) => day.blocks);
     return {
       topic,
-      done: blocks.filter(({ state }) => state === 'DONE' || state === 'REPLACED').length,
+      done: blocks.filter(({ state }) => countsAsDone(state)).length,
       planned: blocks.length,
       days: own,
     };

@@ -44,24 +44,29 @@ export function replacementsFor(weeks: FocusWeeks, target: BlockNow): Replacemen
   };
 }
 
-/** The other block of its pair, or null when the two cannot swap: one is closed, or both are over. */
+/**
+ * The other block of its pair, or null when the two cannot swap.
+ *
+ * The second one is open and its day is not over. The first one may be missed or not done: then you pick which of the
+ * two to do on the second moment.
+ */
 export function swapPartnerOf(
   weeks: FocusWeeks,
   target: BlockNow,
   today: IsoDate,
 ): BlockNow | null {
   const { swapsWith } = linksOf(weeks, target.block);
-  const partner = othersOfTheWeek(weeks, target).find(
-    ({ block }) => block.definitionId === swapsWith,
-  );
+  const others = othersOfTheWeek(weeks, target);
+  // Two swapped blocks can go back, also when the base week no longer links them.
+  const partner =
+    others.find(({ block }) => block.id === target.swappedWith) ??
+    others.find(({ block }) => block.definitionId === swapsWith);
   if (partner === undefined) {
     return null;
   }
-  const pair = [target, partner];
-  return pair.every(({ status }) => status === 'OPEN') &&
-    pair.some(({ block }) => block.day >= today)
-    ? partner
-    : null;
+  const [first, second] = [target, partner].sort(inOrderOfTheWeek);
+  const mayBePicked = first.status === 'OPEN' || first.status === 'NOT_DONE';
+  return mayBePicked && second.status === 'OPEN' && second.block.day >= today ? partner : null;
 }
 
 function linksOf(weeks: FocusWeeks, { definitionId }: FocusBlock): BlockLinks {
@@ -73,5 +78,9 @@ function othersOfTheWeek(weeks: FocusWeeks, { block }: BlockNow): readonly Block
   const days = weekOf(block.day);
   return blocksNow(weeks)
     .filter((other) => other.block.id !== block.id && days.includes(other.block.day))
-    .sort((a, b) => a.block.day.localeCompare(b.block.day) || placeOf(a.block) - placeOf(b.block));
+    .sort(inOrderOfTheWeek);
+}
+
+function inOrderOfTheWeek(a: BlockNow, b: BlockNow): number {
+  return a.block.day.localeCompare(b.block.day) || placeOf(a.block) - placeOf(b.block);
 }

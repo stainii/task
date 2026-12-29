@@ -112,8 +112,8 @@ that counts says so. One undo therefore restores both, and there is no half-fini
   own day, time and length, so nothing new overlaps. A swap that is undone puts both back.
 - **The definition moves with the topic**, because it holds the links below. So a block that got another topic also
   offers what that topic's block offers.
-- **When the first of a pair is missed, picking the other activity is the same swap.** The missed moment then has
-  the topic you did not pick.
+- **When the first of a pair is missed or not done, picking the other activity is the same swap.** The first moment
+  then has the topic you did not pick, and keeps its status.
 - **Both blocks count as changed when the base week is edited.** So planning leaves the other one alone too, until
   the change is undone.
 - The server refuses a change that names a block of another week, or itself. An unknown block is a `404`. It does
@@ -128,10 +128,11 @@ and the one it may **swap with**. The client offers what follows from that, and 
 
 - The links come from the file with the first base week. The app shows them and cannot change them.
 - **A save of the base week keeps the links that are stored**, whatever the edit says about them. A link to a topic
-  or a block that the edit removes goes with it.
+  or a block that the edit removes goes with it. Two blocks that are swapped can still go back.
 - *Counts for* replaces the first open block of that topic in the week. A missed block is open, so it can be the
   one. The button names it before you tap.
 - When that topic has no open block left, the block is simply done.
+- The app does not offer to count for a topic that is paused.
 
 A topic may also have **ideas**. A block shows one of them, with a button for another. Which one is not stored.
 Ideas are part of the base week, so they are edited online only.

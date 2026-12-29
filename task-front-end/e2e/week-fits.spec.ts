@@ -143,7 +143,7 @@ function aFullWeek() {
     ideas: ['Photographyequipmentmaintenance, and everything around it', 'Something short'],
     removed: false,
     definitions: [
-      // The id of a block of Sunday, which is what makes the links meet.
+      // The id of a block of Sunday, because the links name it.
       aDefinition(`${id} 6 07:15`, '20:15', null),
       aDefinition(`${id} 0 null`, null, 'Wednesday afternoon, after the supermarket'),
     ],

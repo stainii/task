@@ -1,5 +1,6 @@
 package be.stijnhooft.task.backend.focus.domain;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -13,6 +14,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -44,8 +46,7 @@ class TogetherFixtureTest {
         assertThat(List.of(fixture.changes(), reversed, rotated))
                 .as(fixture.rule())
                 .allSatisfy(changes -> assertThat(BlockNow.of(planned, changes))
-                        .extracting(now -> new Expected(now.block().id(), now.outcome().status(),
-                                now.block().definitionId(), now.block().topicId()))
+                        .extracting(TogetherFixtureTest::seen)
                         .isEqualTo(fixture.expected()));
     }
 
@@ -56,16 +57,25 @@ class TogetherFixtureTest {
     }
 
     private static FocusBlock planned(Planned block) {
-        return new FocusBlock(block.id(), block.definitionId(), block.topicId(), LocalDate.of(2026, 5, 13), 45,
-                LocalTime.of(18, 0), null, null);
+        return new FocusBlock(block.id(), block.definitionId(), block.topicId(), block.day(), 45, block.start(),
+                null, null);
+    }
+
+    private static Expected seen(BlockNow now) {
+        var block = now.block();
+        var outcome = now.outcome();
+        return new Expected(block.id(), outcome.status(), outcome.reason(), block.definitionId(), block.topicId(),
+                Objects.requireNonNullElse(outcome.day(), block.day()),
+                Objects.requireNonNullElse(outcome.start(), Objects.requireNonNull(block.startTime())));
     }
 
     record Fixture(String rule, List<Planned> blocks, List<FocusChange> changes, List<Expected> expected) {
     }
 
-    record Planned(UUID id, UUID definitionId, UUID topicId) {
+    record Planned(UUID id, UUID definitionId, UUID topicId, LocalDate day, LocalTime start) {
     }
 
-    record Expected(UUID id, BlockStatus status, UUID definitionId, UUID topicId) {
+    record Expected(UUID id, BlockStatus status, @Nullable NotDoneReason reason, UUID definitionId, UUID topicId,
+                    LocalDate day, LocalTime start) {
     }
 }

@@ -37,7 +37,7 @@
             <span>Done, counts for {{ countsFor.topic.name }} too</span>
             <span class="hint">{{
               countsFor.block
-                ? 'Replaces ' + said(countsFor.block)
+                ? 'Replaces ' + nameOf(countsFor.block)
                 : countsFor.topic.name + ' has no open block left this week'
             }}</span>
           </button>
@@ -46,7 +46,7 @@
           <h3 id="block-sheet-stand-in">Done, in place of</h3>
           <div class="stand-ins" role="group" aria-labelledby="block-sheet-stand-in">
             @for (other of replacements.standsInFor; track other.block.id) {
-              <button type="button" (click)="finishFor(target, other)">{{ said(other) }}</button>
+              <button type="button" (click)="finishFor(target, other)">{{ nameOf(other) }}</button>
             }
           </div>
         }

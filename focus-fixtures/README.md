@@ -27,8 +27,8 @@ fixture.**
 
 - `changes` are all for one block, in the order they arrive. Both suites also apply them reversed and
   rotated, and expect the same answer.
-- A change sets the `status`, or the `day` and `start`, or both. Or it `voids` another change, and then
-  it sets nothing. A `reason` needs the status `NOT_DONE`.
+- A change sets the `status`, or the `day` and `start`, or both. Or it only swaps, with `swapsWith`. Or it only
+  `voids` another change. A `reason` needs the status `NOT_DONE`.
 - `replaces` and `swapsWith` are the id of another block. `replaces` needs the status `DONE`.
 - An expected `day` and `start` of null mean that the block is where it was planned.
 
@@ -40,13 +40,20 @@ week, and say what becomes of each.
 ```jsonc
 {
   "rule": "the one sentence this fixture exists to pin",
-  "blocks": [{ "id": "…", "definitionId": "…", "topicId": "…" }],
+  "blocks": [{ "id": "…", "definitionId": "…", "topicId": "…", "day": "2026-05-13", "start": "18:00" }],
   "changes": [],
-  "expected": [{ "id": "…", "status": "REPLACED", "definitionId": "…", "topicId": "…" }]
+  "expected": [
+    {
+      "id": "…", "status": "REPLACED", "reason": null,
+      "definitionId": "…", "topicId": "…",
+      "day": "2026-05-13", "start": "18:00"
+    }
+  ]
 }
 ```
 
 - `blocks` and `expected` have the same order. The `changes` have the format above, for any of the blocks.
+- An expected `day` and `start` are where the block is now.
 
 ## Where a block may move
 
