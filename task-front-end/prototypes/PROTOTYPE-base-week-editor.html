@@ -4,6 +4,8 @@
   "Which week view works best for editing the base week on a phone?"
   Three variants of the Base week screen, switchable via ?variant=A|B|C and the bar at the bottom:
     A  an hour schedule per day    swipe between days, tap an empty hour, tap a block
+                                   (chosen by the owner, with dragging added: hold a block, then drag it to
+                                   another hour, or over a day at the top to go to that day)
     B  the whole week              seven narrow columns, hold a block and drag it
     C  topics by day               the table of Week, tap a cell
   One self-contained file, so it can be sent to a phone. All data is invented (see
@@ -153,7 +155,9 @@
   .week .moment { position: absolute; inset-inline: 1px; height: 16px; padding: 0 2px; font-size: 10px; line-height: 13px; text-align: left; border-width: 2px 1px 1px; overflow: hidden; z-index: 1; }
   .week .block.away { opacity: .3; }
   .target { position: absolute; z-index: 4; inset-inline: -2px; border: 2px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--topic) 45%, var(--surface)); pointer-events: none; }
-  .tray .target { position: static; height: 40px; }
+  .tray .target, .untimed .target { position: static; height: 40px; }
+  .bubble.low { top: auto; bottom: 72px; }
+  .strip .over { outline: 3px solid var(--accent); }
   .bubble {
     position: fixed; z-index: 12; top: 64px; left: 50%; transform: translateX(-50%); padding: 8px 16px; white-space: nowrap;
     font-size: 17px; font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 999px; pointer-events: none;
@@ -370,14 +374,14 @@ function VariantA() {
     const blocks = list('block').filter((b) => b.day === d);
     return `<section class="aday" aria-label="${name}">
       <div class="top"><h3>${name}</h3><div class="untimed">
-        ${blocks.filter((b) => !timed(b)).map((b) => `<button class="${blockClass(b)}" style="--topic:${colour(b.topicId)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b><br><small>${esc(b.label || 'In words…')} · ${long(b.min)}</small></button>`).join('')}
+        ${blocks.filter((b) => !timed(b)).map((b) => `<button class="${blockClass(b)}" data-drag="${b.id}" style="--topic:${colour(b.topicId)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b><br><small>${esc(b.label || 'In words…')} · ${long(b.min)}</small></button>`).join('')}
         <button class="addwords" data-act="add" data-day="${d}">+ Block without a time</button></div></div>
       <div class="abody">${axis(from, HA)}
         <div class="hours" style="--h:${HA}px;height:${height}px" data-act="tap" data-day="${d}" data-from="${from}" data-hour="${HA}">
           ${list('fixed').filter((f) => f.day === d).map((f) => `<div class="fixed${isSel(f)}" style="top:${(f.start - from * 60) / 60 * HA}px;height:${Math.max(0, f.end - f.start) / 60 * HA}px"><button class="fixedname" ${openAttr('fixed', f)}>${esc(f.name || 'Fixed hours')} ${hm(f.start)}–${hm(f.end)}</button></div>`).join('')}
           ${lanes(blocks.filter(timed)).map((l) => {
             const { b } = l; const tall = b.min >= 45; const clash = clashes(b);
-            return `<button class="${blockClass(b)}" style="${blockStyle(l, from, HA, 25)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b>${tall && l.lanes === 1 ? '<br>' : ' '}<small>${hm(b.start)} · ${long(b.min)}${clash.length ? ' · overlaps' : ''}</small></button>`;
+            return `<button class="${blockClass(b)}" data-drag="${b.id}" style="${blockStyle(l, from, HA, 25)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b>${tall && l.lanes === 1 ? '<br>' : ' '}<small>${hm(b.start)} · ${long(b.min)}${clash.length ? ' · overlaps' : ''}</small></button>`;
           }).join('')}
         </div>
         <div class="gutter" data-act="tap" data-what="moment" data-day="${d}" data-from="${from}" data-hour="${HA}">
@@ -385,7 +389,7 @@ function VariantA() {
         </div>
       </div></section>`;
   }).join('');
-  return `<p class="note">Swipe to another day. Tap an empty hour to add a block. The right column holds the allowed moments. A dot under a day is a block without a time.</p>
+  return `<p class="note">Swipe to another day. Tap an empty hour to add a block. Hold a block to drag it to another hour, or over a day above. Right column: allowed moments. Dot: a block without a time.</p>
     <div class="strip">${strip}</div><div class="pager" id="pager">${days}</div>`;
 }
 
@@ -533,8 +537,8 @@ const pagePos = (pager, d) => d * (pager.children[0].offsetWidth + 12);
 
 function drawOver(keepScroll) {
   const scroll = keepScroll ? $('.sheet')?.scrollTop ?? 0 : 0;
-  $('#over').innerHTML = `${dirty() && !sheet ? '<div class="save"><button class="btn primary" data-act="save">Save…</button><button class="btn" data-act="discard">Discard changes</button></div>' : ''}
-    ${toast && !sheet ? `<div class="toast" role="status"><span>${esc(toast.words)}</span>${toast.undo ? '<button class="btn" data-act="undo">Undo</button>' : ''}</div>` : ''}${sheetHtml()}`;
+  $('#over').innerHTML = `${dirty() && !sheet ? '<div class="save"><button class="btn primary" data-act="save">Save…</button>' + (toast?.undo ? '<button class="btn" data-act="undo">Undo</button>' : '') + '<button class="btn" data-act="discard">Discard changes</button></div>' : ''}
+    ${toast && !sheet && !dirty() ? `<div class="toast" role="status"><span>${esc(toast.words)}</span>${toast.undo ? '<button class="btn" data-act="undo">Undo</button>' : ''}</div>` : ''}${sheetHtml()}`;
   const box = $('.sheet');
   document.body.style.paddingBottom = box ? `${box.offsetHeight + 40}px` : '';
   if (box) box.scrollTop = scroll;
@@ -563,7 +567,7 @@ function reveal() {
 
 function say(words, undo) {
   toast = { words, undo }; clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast = null; if (!sheet) drawOver(); }, 7000);
+  toastTimer = setTimeout(() => { if (dirty()) return; toast = null; if (!sheet) drawOver(); }, 7000);
 }
 
 /* ---------- acts ---------- */
@@ -650,7 +654,7 @@ document.addEventListener('keydown', (e) => {
   if (by) acts.variant(keys[(keys.indexOf(variant) + by) % 3]);
 });
 
-/* ---------- dragging in B ----------
+/* ---------- dragging in A and B ----------
    Touch: hold a quarter of a second, then drag. Moving before that scrolls the page, as usual.
    Mouse: drag at once. */
 let drag = null;
@@ -659,16 +663,37 @@ function startDrag() {
   drag.on = true; drag.el.classList.add('away'); document.body.classList.add('dragging');
   navigator.vibrate?.(12);
   drag.target = document.createElement('div'); drag.target.className = 'target'; drag.target.style.setProperty('--topic', colour(drag.b.topicId));
-  drag.bubble = document.createElement('div'); drag.bubble.className = 'bubble'; document.body.append(drag.bubble);
+  drag.bubble = document.createElement('div'); drag.bubble.className = variant === 'A' ? 'bubble low' : 'bubble'; drag.day = drag.b.day; drag.to = { day: drag.b.day, start: drag.b.start }; document.body.append(drag.bubble);
   const loop = () => {
     if (!drag?.on) return;
     const edge = 90; const low = innerHeight - 58 - edge;
-    if (drag.y < 100 + edge / 2) scrollBy(0, -7); else if (drag.y > low) scrollBy(0, 7);
+    const strip = variant === 'A' ? $('.strip').getBoundingClientRect() : null;
+    // Only when the finger went that way, or the page runs off as soon as you hold a block near an edge.
+    const up = drag.y < drag.y0 - 20; const down = drag.y > drag.y0 + 20;
+    if (up && (strip ? drag.y > strip.bottom && drag.y < strip.bottom + 40 : drag.y < 100 + edge / 2)) scrollBy(0, -7); else if (down && drag.y > low) scrollBy(0, 7);
     placeDrag(); requestAnimationFrame(loop);
   };
   loop();
 }
+/** Over a day at the top: the block goes to that day at the same time. Below it: the hour under the finger. */
+function placeInDay() {
+  const { b } = drag; const strip = $('.strip').getBoundingClientRect(); const pager = $('#pager');
+  const buttons = [...document.querySelectorAll('.strip button')]; const over = drag.y >= strip.top && drag.y <= strip.bottom;
+  if (over) {
+    const d = buttons.findIndex((x) => drag.x <= x.getBoundingClientRect().right + 2);
+    if (d >= 0 && d !== drag.day) { drag.day = d; pager.scrollTo({ left: pagePos(pager, d), behavior: 'instant' }); }
+  }
+  buttons.forEach((x, i) => x.classList.toggle('over', over && i === drag.day));
+  const page = document.querySelectorAll('.aday')[drag.day]; const hours = $('.hours', page); const top = hours.getBoundingClientRect().top;
+  const from = +hours.dataset.from * 60; let { start } = b;
+  if (!over) start = drag.y < top - 4 ? null : Math.max(from, Math.min(1440 - Math.ceil(b.min / 15) * 15, Math.round(((drag.y - drag.grab - top) / HA * 60 + from) / 15) * 15));
+  drag.to = { day: drag.day, start };
+  drag.target.style.cssText = `--topic:${colour(b.topicId)}${start === null ? '' : `;top:${(start - from) / 60 * HA}px;height:${Math.max(25, b.min / 60 * HA)}px`}`;
+  (start === null ? $('.untimed', page) : hours).append(drag.target);
+  drag.bubble.textContent = `${DAYS[drag.day].slice(0, 3)} ${start === null ? ', no time' : hm(start)}`.replace(' ,', ',');
+}
 function placeDrag() {
+  if (variant === 'A') { placeInDay(); return; }
   const cols = [...document.querySelectorAll('#week .hours')]; const trays = [...document.querySelectorAll('#week .tray')];
   const first = cols[0].getBoundingClientRect(); const step = (cols[6].getBoundingClientRect().left - first.left) / 6;
   const d = Math.max(0, Math.min(6, Math.floor((drag.x - first.left) / step))); const { b } = drag;
@@ -690,12 +715,14 @@ function endDrag(drop) {
   clearTimeout(d.timer);
   if (!d.on) return;
   document.body.classList.remove('dragging'); d.bubble.remove(); d.target.remove(); d.el.classList.remove('away');
+  document.querySelectorAll('.strip .over').forEach((x) => x.classList.remove('over'));
   const { b, to } = d;
   if (!drop || !to || (to.day === b.day && to.start === b.start)) return;
   const before = JSON.stringify(week);
   b.label = to.start !== null ? '' : timed(b) ? `${DAYS[to.day]}, any time` : b.label.replaceAll(DAYS[b.day], DAYS[to.day]);
   if (to.start !== null) b.reminder = null;
   b.day = to.day; b.start = to.start;
+  if (variant === 'A') day = to.day;
   say(`${nameOf(b.topicId)}: ${DAYS[b.day]}${timed(b) ? ` ${hm(b.start)}` : ', no time'}.`, before); draw();
 }
 const view = $('#view');
