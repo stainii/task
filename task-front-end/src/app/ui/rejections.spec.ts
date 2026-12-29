@@ -202,6 +202,8 @@ describe('a refused focus change', () => {
     [{ status: 'NOT_DONE', reason: 'FAMILY' }, 'marked not done'],
     [{ status: 'OPEN' }, 'opened again'],
     [{ status: null, day: '2026-08-14', start: '20:30' }, 'moved'],
+    [{ status: null, swapsWith: 'other' }, 'swapped'],
+    [{ status: 'DONE', replaces: 'other' }, 'marked done'],
     [{ status: 'OPEN', day: '2026-08-14', start: '20:30' }, 'moved'],
   ] as const)('says for %o that it was %s', (fields, act) => {
     const queued = aQueuedChange({ change: aChange(fields) });

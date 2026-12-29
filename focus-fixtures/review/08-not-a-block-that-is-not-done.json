@@ -17,6 +17,8 @@
       "reason": null,
       "day": null,
       "start": null,
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     }
   ],

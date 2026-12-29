@@ -25,7 +25,8 @@ export interface FreeMoment {
 /**
  * The moments of the base week that are still to come in the week of this block, earliest first.
  *
- * A moment is free when no other block and no fixed hour is there. A block that is not done takes no time.
+ * A moment is free when no other block and no fixed hour is there. A block that is not done or
+ * replaced takes no time.
  * One without a start time has no hour to be in the way.
  */
 export function freeMoments(
@@ -36,7 +37,7 @@ export function freeMoments(
 ): readonly FreeMoment[] {
   const { id, minutes } = moving.block;
   const others = blocksNow(weeks).filter(
-    ({ block, status }) => block.id !== id && status !== 'NOT_DONE',
+    ({ block, status }) => block.id !== id && status !== 'NOT_DONE' && status !== 'REPLACED',
   );
   const days = weekOf(moving.block.day);
 

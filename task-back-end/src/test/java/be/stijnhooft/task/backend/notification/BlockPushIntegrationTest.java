@@ -251,6 +251,6 @@ class BlockPushIntegrationTest extends AbstractIntegrationTestCases {
 
     private void change(FocusBlock block, @Nullable BlockStatus status, @Nullable LocalTime movedTo) {
         changeRepository.addIfNew(new FocusChange(UUID.randomUUID(), block.id(), Instant.now(clock), status, null,
-                movedTo == null ? null : A_MONDAY, movedTo, null));
+                movedTo == null ? null : A_MONDAY, movedTo, null, null, null));
     }
 }

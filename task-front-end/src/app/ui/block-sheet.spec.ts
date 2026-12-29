@@ -3,8 +3,16 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../clock';
-import { BlockNow, blocksNow, FocusBlock, FocusWeeks } from '../domain/focus';
-import { aBlock, aChange, anAllowedMoment, aTopic, someWeeks } from '../domain/focus.mother';
+import { BlockLinks, BlockNow, blocksNow, FocusBlock, FocusWeeks, NO_LINKS } from '../domain/focus';
+import {
+  aBlock,
+  aBlockWithoutTime,
+  aChange,
+  aDefinition,
+  anAllowedMoment,
+  aTopic,
+  someWeeks,
+} from '../domain/focus.mother';
 import { LocalStore } from '../store/local-store';
 import { AuthService } from '../sync/auth';
 import { FocusApi } from '../sync/focus-api';
@@ -310,6 +318,217 @@ describe('the block sheet', () => {
     await open(someWeeks({ topics }), tonight);
 
     expect(texts('h2')).toEqual(['This block is gone']);
+  });
+
+  describe('of a block with links', () => {
+    /** Wednesday 18:00. The other ones are of Piano: missed on Monday, and on Friday. */
+    const run = aBlock(chores, { definitionId: 'run' });
+    const monday = aBlock(piano, { definitionId: 'monday', day: '2026-05-11' });
+    const friday = aBlock(piano, { definitionId: 'friday', day: '2026-05-15', start: '20:00' });
+
+    function linked(links: Partial<BlockLinks>, blocks = [friday, monday, run]): FocusWeeks {
+      const definition = aDefinition({ id: 'run', links: { ...NO_LINKS, ...links } });
+      const running = { ...chores, name: 'Running', definitions: [definition] };
+      return someWeeks({ topics: [piano, running], allowedMoments, blocks });
+    }
+
+    async function statuses(...blocks: FocusBlock[]): Promise<string[]> {
+      return Promise.all(blocks.map(async (block) => (await stored(block)).status));
+    }
+
+    it('counts for the first open block of the other topic, and one undo restores both', async () => {
+      await open(linked({ countsFor: piano.id }), run);
+      expect(texts('.two-lines')).toEqual([
+        'Done, counts for Piano too, Replaces Piano, Monday 18:00',
+      ]);
+
+      await tap('Done, counts for Piano too');
+
+      expect(await statuses(run, monday, friday)).toEqual(['DONE', 'REPLACED', 'OPEN']);
+      expect(toast().what).toBe('Done — Running. Counts for Piano, Monday 18:00.');
+      expect(TestBed.inject(SyncService).queued()).toBe(1);
+      await undo();
+      expect(await statuses(run, monday, friday)).toEqual(['OPEN', 'OPEN', 'OPEN']);
+    });
+
+    it('passes over a block that is closed, and one of next week', async () => {
+      const weeks = linked({ countsFor: piano.id }, [
+        run,
+        monday,
+        aBlock(piano, { day: '2026-05-18' }),
+      ]);
+      const changes = [aChange({ blockId: monday.id, status: 'NOT_DONE' })];
+      await open({ ...weeks, changes }, run);
+
+      expect(texts('.two-lines')).toEqual([
+        'Done, counts for Piano too, Piano has no open block left this week',
+      ]);
+      await tap('Done, counts for Piano too');
+
+      expect(await statuses(run, monday)).toEqual(['DONE', 'NOT_DONE']);
+    });
+
+    it('does not offer to count for a topic that is paused', async () => {
+      const weeks = linked({ countsFor: piano.id });
+      const topics = weeks.topics.map((topic) => ({ ...topic, active: topic.id !== piano.id }));
+      await open({ ...weeks, topics }, run);
+
+      expect(texts('.two-lines')).toEqual([]);
+    });
+
+    it('stands in for the block you pick', async () => {
+      await open(linked({ standsInFor: ['friday', 'monday', 'removed'] }), run);
+      expect(texts('.stand-ins button')).toEqual(['Piano, Monday 18:00', 'Piano, Friday 20:00']);
+
+      await tap('Piano, Friday');
+
+      expect(await statuses(run, monday, friday)).toEqual(['DONE', 'OPEN', 'REPLACED']);
+    });
+
+    it('can still say so after a plain Done', async () => {
+      await open(linked({ standsInFor: ['friday'] }), run);
+      await tap('Done');
+      expect(await statuses(run, friday)).toEqual(['DONE', 'OPEN']);
+
+      toast().offer?.take();
+      expect(TestBed.inject(BlockSheets).showing()).toBe(run.id);
+      await openAgain(run);
+      await tap('Piano, Friday');
+
+      expect(await statuses(run, friday)).toEqual(['DONE', 'REPLACED']);
+      await openAgain(run);
+      expect(texts('.state')).toEqual(['Done, and counts for Piano, Friday 20:00']);
+      expect(texts('.stand-ins button')).toEqual([]);
+    });
+
+    it('says what replaced a block, and opens both again', async () => {
+      const changes = [aChange({ blockId: run.id, replaces: friday.id })];
+      await open({ ...linked({}), changes }, friday);
+
+      expect(texts('.state')).toEqual(['Replaced by Running, Wednesday 18:00']);
+      expect(texts('h3')).toEqual([]);
+      await tap('Open both again');
+
+      expect(await statuses(run, friday)).toEqual(['OPEN', 'OPEN']);
+    });
+
+    describe('that swap', () => {
+      const later = aBlockWithoutTime(piano, 'Saturday morning', {
+        definitionId: 'later',
+        day: '2026-05-16',
+      });
+
+      function pair(first: FocusBlock, second: FocusBlock): FocusWeeks {
+        const definition = (id: string, swapsWith: string) =>
+          aDefinition({ id, links: { ...NO_LINKS, swapsWith } });
+        const topics = [
+          { ...piano, definitions: [definition('later', 'run')] },
+          { ...chores, name: 'Running', definitions: [definition('run', 'later')] },
+        ];
+        return someWeeks({ topics, blocks: [first, second] });
+      }
+
+      async function topicsOf(...blocks: FocusBlock[]): Promise<(string | undefined)[]> {
+        const now = blocksNow((await TestBed.inject(LocalStore).focusWeeks()) as FocusWeeks);
+        return blocks.map(({ id }) => now.find(({ block }) => block.id === id)?.topic.name);
+      }
+
+      it('exchanges the topics with one tap, and back with another', async () => {
+        const nextWeek = { ...later, id: 'next', day: '2026-05-23' };
+        const weeks = pair(run, later);
+        await open({ ...weeks, blocks: [...weeks.blocks, nextWeek] }, run);
+
+        await tap('Swap with Piano, Saturday morning');
+        expect(await topicsOf(run, later, nextWeek)).toEqual(['Piano', 'Running', 'Piano']);
+        expect(TestBed.inject(SyncService).queued()).toBe(1);
+        await undo();
+        expect(await topicsOf(run, later)).toEqual(['Running', 'Piano']);
+
+        await openAgain(run);
+        await tap('Swap with Piano');
+        await openAgain(later);
+        await tap('Swap with Piano, Wednesday 18:00');
+        expect(await topicsOf(run, later)).toEqual(['Running', 'Piano']);
+        await undo();
+        expect(await topicsOf(run, later)).toEqual(['Piano', 'Running']);
+      });
+
+      it('lets you pick which one to do on the second moment when the first was missed', async () => {
+        const missedRun = { ...run, day: '2026-05-12' };
+        await open(pair(missedRun, later), later);
+
+        await tap('Do Running instead. It was missed on Tuesday');
+
+        expect(await topicsOf(missedRun, later)).toEqual(['Piano', 'Running']);
+        await openAgain(missedRun);
+        expect(button('Do this on Saturday morning, instead of Running')).toBeDefined();
+      });
+
+      it('lets you pick on the second moment as well when the first was not done', async () => {
+        const skippedRun = { ...run, day: '2026-05-12' };
+        const changes = [aChange({ blockId: run.id, status: 'NOT_DONE', reason: 'FAMILY' })];
+        await open({ ...pair(skippedRun, later), changes }, later);
+
+        await tap('Do Running instead. It was not done on Tuesday');
+
+        expect(await topicsOf(skippedRun, later)).toEqual(['Piano', 'Running']);
+        expect(await statuses(skippedRun, later)).toEqual(['NOT_DONE FAMILY', 'OPEN']);
+        await openAgain(skippedRun);
+        expect(button('Do this on Saturday morning, instead of Running')).toBeDefined();
+      });
+
+      it('is not offered when the second one was not done', async () => {
+        const changes = [aChange({ blockId: later.id, status: 'NOT_DONE' })];
+        await open({ ...pair(run, later), changes }, run);
+
+        expect(texts('h3')).not.toContain('Swap for this week');
+      });
+
+      it('goes back after the link between the two is gone from the base week', async () => {
+        const changes = [aChange({ blockId: run.id, status: null, swapsWith: later.id })];
+        const weeks = pair(run, later);
+        const topics = weeks.topics.map((topic) => ({ ...topic, definitions: [] }));
+        await open({ ...weeks, topics, changes }, run);
+
+        await tap('Swap with Running, Saturday morning');
+
+        expect(await topicsOf(run, later)).toEqual(['Running', 'Piano']);
+      });
+
+      it('is not offered when one is closed, or when both are over', async () => {
+        const changes = [aChange({ blockId: later.id })];
+        await open({ ...pair(run, later), changes }, run);
+        expect(texts('h3')).not.toContain('Swap for this week');
+
+        const over = [
+          { ...run, day: '2026-05-11' },
+          { ...later, day: '2026-05-12' },
+        ] as const;
+        await open(pair(...over), over[0]);
+        expect(texts('h3')).not.toContain('Swap for this week');
+      });
+    });
+  });
+
+  it('shows one idea, and another one after a tap', async () => {
+    const topic = { ...piano, ideas: ['Scales', 'A new song'] };
+    await open(someWeeks({ topics: [topic], blocks: [tonight] }), tonight);
+    const [first] = texts('app-block-idea p');
+
+    await tap('Another idea');
+    const [second] = texts('app-block-idea p');
+    expect([first, second].sort()).toEqual(['Idea:, A new song', 'Idea:, Scales']);
+
+    await tap('Another idea');
+    expect(texts('app-block-idea p')).toEqual([first]);
+  });
+
+  it('has no button for another idea when there is only one', async () => {
+    const topic = { ...piano, ideas: ['Scales'] };
+    await open(someWeeks({ topics: [topic], blocks: [tonight] }), tonight);
+
+    expect(texts('app-block-idea p')).toEqual(['Idea:, Scales']);
+    expect(button('Another idea')).toBeUndefined();
   });
 
   it('closes on Escape', async () => {

@@ -9,6 +9,8 @@
       "reason": null,
       "day": "2026-05-15",
       "start": "20:30",
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     },
     {
@@ -19,6 +21,8 @@
       "reason": null,
       "day": "2026-05-17",
       "start": "18:00",
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     },
     {
@@ -29,6 +33,8 @@
       "reason": null,
       "day": null,
       "start": null,
+      "replaces": null,
+      "swapsWith": null,
       "voids": "aaaaaaaa-0000-0000-0000-000000000002"
     }
   ],
@@ -36,6 +42,7 @@
     "status": "OPEN",
     "reason": null,
     "day": "2026-05-15",
-    "start": "20:30"
+    "start": "20:30",
+    "replaces": null
   }
 }

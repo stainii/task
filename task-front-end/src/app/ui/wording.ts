@@ -1,6 +1,14 @@
 import { bucketOf } from '../domain/buckets';
 import { daysUntil, dueIn, IsoDate, today } from '../domain/dates';
-import { weekdayIndex, WEEKDAYS } from '../domain/focus';
+import {
+  BlockNow,
+  FocusBlock,
+  FocusWeeks,
+  isMissed,
+  weekdayIndex,
+  WEEKDAYS,
+} from '../domain/focus';
+import { swapPartnerOf } from '../domain/block-links';
 import { NotDoneReason } from '../domain/focus-changes';
 import { Importance, Task } from '../domain/task';
 
@@ -107,6 +115,52 @@ export function durationLabel(minutes: number): string {
 /** `Friday 20:30`, for a moment in the week on screen. */
 export function momentLabel(day: IsoDate, start: string): string {
   return `${weekdayName(weekdayIndex(day))} ${start}`;
+}
+
+/** `Friday 20:30`, `Saturday afternoon`, or `Wednesday, after the market` when the label does not name its day. */
+export function blockMoment({ day, start, label }: FocusBlock): string {
+  if (start !== null) {
+    return momentLabel(day, start);
+  }
+  const weekday = weekdayName(weekdayIndex(day));
+  const words = label ?? '';
+  return words.toLowerCase().includes(weekday.toLowerCase()) ? words : `${weekday}, ${words}`;
+}
+
+/** `Piano, Friday 20:30`. */
+export function blockName({ topic, block }: BlockNow): string {
+  return `${topic.name}, ${blockMoment(block)}`;
+}
+
+/** A swap with the other block of a pair, with the words on its button. */
+export interface SwapOffer {
+  readonly partner: BlockNow;
+  readonly label: string;
+  /** Whether that block was missed or not done, so you pick which of the two to do. */
+  readonly partnerUndone: boolean;
+}
+
+/** Null when the block has no other one to swap with. */
+export function swapOffer(weeks: FocusWeeks, target: BlockNow, today: IsoDate): SwapOffer | null {
+  const partner = swapPartnerOf(weeks, target, today);
+  if (partner === null) {
+    return null;
+  }
+  const why = whyLeftUndone(partner, today);
+  if (why !== null) {
+    const day = weekdayName(weekdayIndex(partner.block.day));
+    const label = `Do ${partner.topic.name} instead. It was ${why} on ${day}`;
+    return { partner, label, partnerUndone: true };
+  }
+  const label =
+    whyLeftUndone(target, today) === null
+      ? `Swap with ${blockName(partner)}`
+      : `Do this on ${blockMoment(partner.block)}, instead of ${partner.topic.name}`;
+  return { partner, label, partnerUndone: false };
+}
+
+function whyLeftUndone(now: BlockNow, today: IsoDate): 'missed' | 'not done' | null {
+  return isMissed(now, today) ? 'missed' : now.status === 'NOT_DONE' ? 'not done' : null;
 }
 
 export const REASON_LABELS: Record<NotDoneReason, string> = {

@@ -9,7 +9,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
-/// Loads the base week once and stops the application. Behind a profile, as `ContextMoveRunner` is.
+import java.util.Objects;
+
+/// Loads the base week, or its links, and stops the application. Behind a profile, as `ContextMoveRunner` is.
 @Slf4j
 @Configuration
 @Profile("base-week")
@@ -23,8 +25,13 @@ class BaseWeekRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        loader.load(properties.file());
-        log.info("The base week is loaded, and this week and next week are planned.");
+        if (properties.linksFile() != null) {
+            loader.link(properties.linksFile());
+            log.info("The blocks of the base week have the links of the file.");
+        } else {
+            loader.load(Objects.requireNonNull(properties.file(), "Set the file to load."));
+            log.info("The base week is loaded, and this week and next week are planned.");
+        }
         applicationContext.close();
     }
 }

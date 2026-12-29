@@ -2,6 +2,7 @@ package be.stijnhooft.task.backend.focus.domain;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Embedded;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.nio.charset.StandardCharsets;
@@ -20,7 +21,12 @@ public record BlockDefinition(
         int minutes,
         @Nullable LocalTime startTime,
         @Nullable String label,
-        @Nullable LocalTime reminderTime) {
+        @Nullable LocalTime reminderTime,
+        @Embedded.Empty BlockLinks links) {
+
+    public BlockDefinition withLinks(BlockLinks links) {
+        return new BlockDefinition(id, weekday, minutes, startTime, label, reminderTime, links);
+    }
 
     FocusBlock blockInWeekOf(LocalDate monday, UUID topicId) {
         var day = monday.with(TemporalAdjusters.nextOrSame(weekday));

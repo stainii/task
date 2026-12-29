@@ -38,8 +38,10 @@ public class FocusChangeRepository {
     /// Adds the change, unless it is there already.
     public void addIfNew(FocusChange change) {
         jdbcClient.sql("""
-                        INSERT INTO focus_change (id, block_id, date_time, status, reason, day, start_time, voids)
-                        VALUES (:id, :blockId, :dateTime, :status, :reason, :day, :start, :voids)
+                        INSERT INTO focus_change (
+                            id, block_id, date_time, status, reason, day, start_time, replaces, swaps_with, voids)
+                        VALUES (:id, :blockId, :dateTime, :status, :reason, :day, :start,
+                            :replaces, :swapsWith, :voids)
                         ON CONFLICT (id) DO NOTHING""")
                 .param("id", change.id())
                 .param("blockId", change.blockId())
@@ -49,6 +51,8 @@ public class FocusChangeRepository {
                 .param("reason", nameOf(change.reason()))
                 .param("day", change.day())
                 .param("start", change.start())
+                .param("replaces", change.replaces())
+                .param("swapsWith", change.swapsWith())
                 .param("voids", change.voids())
                 .update();
     }
@@ -62,6 +66,8 @@ public class FocusChangeRepository {
                 toEnum(NotDoneReason.class, row.getString("reason")),
                 row.getObject("day", LocalDate.class),
                 row.getObject("start_time", LocalTime.class),
+                row.getObject("replaces", UUID.class),
+                row.getObject("swaps_with", UUID.class),
                 row.getObject("voids", UUID.class));
     }
 

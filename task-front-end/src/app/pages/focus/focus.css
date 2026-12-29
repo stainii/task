@@ -200,8 +200,28 @@ h2 {
 }
 
 .finish,
+.swap,
+app-block-idea,
 .tasks app-glyph-button {
   position: relative;
+}
+
+.swap,
+app-block-idea:not(:empty) {
+  margin-top: 10px;
+}
+
+.swap {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  color: var(--app-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  cursor: pointer;
 }
 
 .what {
@@ -236,6 +256,12 @@ h2 {
   align-items: center;
   gap: 5px;
   min-height: 40px;
+}
+
+.finish,
+.swap,
+.ticked,
+.skipped {
   font: inherit;
   font-size: 14px;
   font-weight: 600;

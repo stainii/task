@@ -21,14 +21,16 @@ public record FocusChangeDto(
         @Nullable NotDoneReason reason,
         @Nullable LocalDate day,
         @JsonFormat(pattern = "HH:mm") @Nullable LocalTime start,
+        @Nullable UUID replaces,
+        @Nullable UUID swapsWith,
         @Nullable UUID voids) {
 
     public static FocusChangeDto of(FocusChange change) {
         return new FocusChangeDto(change.id(), change.blockId(), change.dateTime(), change.status(),
-                change.reason(), change.day(), change.start(), change.voids());
+                change.reason(), change.day(), change.start(), change.replaces(), change.swapsWith(), change.voids());
     }
 
     public FocusChange toDomain() {
-        return new FocusChange(id, blockId, dateTime, status, reason, day, start, voids);
+        return new FocusChange(id, blockId, dateTime, status, reason, day, start, replaces, swapsWith, voids);
     }
 }

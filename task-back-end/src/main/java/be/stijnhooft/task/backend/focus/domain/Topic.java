@@ -18,6 +18,7 @@ import java.util.UUID;
 /// @param removed   a removed topic is hidden. It is kept for the blocks it had, and it is never active
 /// @param context   set only when the topic shows the tasks of one context
 /// @param givesWay  whether its blocks may be cleared for a task that is due today
+/// @param ideas     what to do in a block. A block shows one of them
 @Table("focus_topic")
 public record Topic(
         @Id UUID id,
@@ -29,20 +30,28 @@ public record Topic(
         Shows shows,
         @Nullable String context,
         boolean givesWay,
+        List<String> ideas,
         @MappedCollection(idColumn = "topic_id") Set<BlockDefinition> blockDefinitions,
         @Version long version) {
 
     public Topic {
+        ideas = List.copyOf(ideas);
         blockDefinitions = Set.copyOf(blockDefinitions);
     }
 
     /// Hidden, and without a base week. The blocks it had stay.
     public Topic remove() {
-        return new Topic(id, name, priority, false, true, whenMissed, shows, context, givesWay, Set.of(), version);
+        return new Topic(id, name, priority, false, true, whenMissed, shows, context, givesWay, ideas,
+                Set.of(), version);
     }
 
     public Topic withVersion(long version) {
-        return new Topic(id, name, priority, active, removed, whenMissed, shows, context, givesWay,
+        return new Topic(id, name, priority, active, removed, whenMissed, shows, context, givesWay, ideas,
+                blockDefinitions, version);
+    }
+
+    public Topic withBlockDefinitions(Set<BlockDefinition> blockDefinitions) {
+        return new Topic(id, name, priority, active, removed, whenMissed, shows, context, givesWay, ideas,
                 blockDefinitions, version);
     }
 

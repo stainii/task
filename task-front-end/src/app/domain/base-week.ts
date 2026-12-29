@@ -172,6 +172,29 @@ function said({ name }: Topic): string {
   return name.trim() === '' ? 'a topic without a name' : name.trim();
 }
 
+/** What a block may do for others, in words. A link to something that this edit removes goes with it. */
+export function linksInWords(week: BaseWeek, { links }: BlockDefinition): readonly string[] {
+  const blocks = week.topics.flatMap((topic) =>
+    topic.definitions.map(({ id, weekday, start, label }) => ({
+      id,
+      said: `${topic.name}, ${start === null ? label : `${dayOf(weekday)} ${start}`}`,
+    })),
+  );
+  const saidOf = (ids: readonly (string | null)[]) =>
+    blocks.filter(({ id }) => ids.includes(id)).map(({ said }) => said);
+  return [
+    ...week.topics
+      .filter(({ id }) => id === links.countsFor)
+      .map(({ name }) => `Counts for ${name} too`),
+    ...saidOf(links.standsInFor).map((said) => `Can stand in for ${said}`),
+    ...saidOf([links.swapsWith]).map((said) => `Can swap with ${said}`),
+  ];
+}
+
+function dayOf(weekday: Weekday): string {
+  return weekday[0] + weekday.slice(1).toLowerCase();
+}
+
 /** The base week as it is sent: without outer spaces, and with each context as the tasks spell it. */
 export function toSend(week: BaseWeek, contexts: readonly string[]): BaseWeek {
   return {
@@ -179,6 +202,8 @@ export function toSend(week: BaseWeek, contexts: readonly string[]): BaseWeek {
     topics: week.topics.map((topic) => ({
       ...topic,
       name: topic.name.trim(),
+      // An idea without words was added and never filled in.
+      ideas: topic.ideas.map((idea) => idea.trim()).filter((idea) => idea !== ''),
       context: topic.context === null ? null : spelledAs(contexts, topic.context),
       definitions: topic.definitions.map((definition) => ({
         ...definition,

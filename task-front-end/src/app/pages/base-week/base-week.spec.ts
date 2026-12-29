@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOW } from '../../clock';
 import { BaseWeek, PlanChange } from '../../domain/base-week';
-import { FocusWeeks } from '../../domain/focus';
+import { FocusWeeks, NO_LINKS } from '../../domain/focus';
 import {
   aBlock,
   aDefinition,
@@ -459,6 +459,54 @@ describe('the Base week screen', () => {
 
     expect(button('Save…')?.disabled).toBe(true);
     expect(field('Name').value).toBe('Keyboard');
+  });
+
+  it('adds, changes and removes ideas, and drops the empty ones', async () => {
+    await open(someWeeks({ topics: [{ ...piano, ideas: ['Scales', 'Old song'] }] }));
+    await press('Piano');
+    const type = async (label: string, words: string) => {
+      const input = element().querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+      input.value = words;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+
+    element().querySelector<HTMLButtonElement>('[aria-label="Remove idea 1"]')?.click();
+    await settle();
+    await type('Idea 1', 'New song ');
+    await press('Add an idea');
+    await type('Idea 2', 'By ear');
+    await press('Add an idea');
+
+    expect((await save()).topics[0].ideas).toEqual(['New song', 'By ear']);
+  });
+
+  it('shows the links between blocks, and sends them back as they were', async () => {
+    const run = aDefinition({ weekday: 'SUNDAY', start: '10:00' });
+    const links = { countsFor: chores.id, standsInFor: [run.id], swapsWith: run.id };
+    const practice = aDefinition({ links });
+    const running = aTopic({ name: 'Running', definitions: [run] });
+    await open(someWeeks({ topics: [{ ...piano, definitions: [practice] }, running, chores] }));
+    await press('Piano');
+    expect(words('.link')).toEqual([
+      'Counts for Chores too',
+      'Can stand in for Running, Sunday 10:00',
+      'Can swap with Running, Sunday 10:00',
+    ]);
+    await fill('Name', 'Keyboard');
+    expect((await save()).topics[0].definitions[0].links).toEqual(links);
+  });
+
+  it('no longer shows a link to a topic that the edit removes', async () => {
+    const run = aDefinition();
+    const running = aTopic({ name: 'Running', definitions: [run] });
+    const practice = aDefinition({ links: { ...NO_LINKS, swapsWith: run.id } });
+    await open(someWeeks({ topics: [{ ...piano, definitions: [practice] }, running] }));
+    await press('Running');
+    await press('Remove topic');
+    await press('Piano');
+
+    expect(words('.link')).toEqual([]);
   });
 
   it('asks before it drops an edit', async () => {

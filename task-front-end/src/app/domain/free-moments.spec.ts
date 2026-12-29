@@ -130,6 +130,14 @@ describe('the free moments for a block', () => {
     ]);
   });
 
+  it('see a block that was replaced as free time', () => {
+    const replaced = aBlock(running, { day: '2026-05-15', start: '20:30' });
+    const other = aBlock(running);
+    const changes = [aChange({ blockId: other.id, replaces: replaced.id })];
+
+    expect(free({ allowedMoments: [friday], blocks: [replaced, other], changes })).toHaveLength(1);
+  });
+
   it.each([
     ['NOT_DONE', 1],
     ['DONE', 0],

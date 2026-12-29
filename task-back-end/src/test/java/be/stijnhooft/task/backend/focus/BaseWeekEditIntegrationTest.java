@@ -3,6 +3,7 @@ package be.stijnhooft.task.backend.focus;
 import be.stijnhooft.task.backend.AbstractIntegrationTestCases;
 import be.stijnhooft.task.backend.TestClock;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
+import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.FocusChange;
@@ -11,9 +12,11 @@ import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
 import be.stijnhooft.task.backend.focus.service.FocusPlanner;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -36,6 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static be.stijnhooft.task.backend.focus.TopicMother.at;
 import static be.stijnhooft.task.backend.focus.TopicMother.labelled;
@@ -109,6 +113,61 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(topicsNow()).containsExactly(topic, overlapping);
         assertThat(blocksNextWeek(topic)).hasSize(1);
         assertThat(blocksNextWeek(overlapping)).hasSize(1);
+    }
+
+    @Test
+    void ideasAreAddedAndRemovedAndKeepTheirOrder() {
+        var topic = aTopic("Piano");
+        topic.set("ideas", JSON.createArrayNode().add("Scales").add("A new song"));
+        save(aWeek(topic)).expectStatus().isOk();
+        assertThat(topicsNow()).containsExactly(topic);
+
+        topic.set("ideas", JSON.createArrayNode().add("A new song"));
+        save(aWeek(topic)).expectStatus().isOk();
+        assertThat(topicsNow()).containsExactly(topic);
+
+        topic.set("ideas", JSON.createArrayNode().add(" "));
+        save(aWeek(topic)).expectStatus().isBadRequest();
+    }
+
+    /// The links come from the file with the first week, and the app only shows them.
+    @Test
+    void anEditKeepsTheLinksBetweenBlocksAndCannotChangeThem() {
+        var run = aDefinition("SUNDAY", "10:00");
+        var practice = aDefinition("FRIDAY", "20:00");
+        var running = aTopic("Running", run);
+        var piano = aTopic("Piano", practice);
+        save(aWeek(running, piano)).expectStatus().isOk();
+        link(run, piano, practice);
+
+        run.put("minutes", 90);
+        save(aWeek(running, piano)).expectStatus().isOk();
+        run.set("links", links(piano, practice));
+        assertThat(topicsNow()).containsExactly(running, piano);
+
+        practice.set("links", links(running, run));
+        save(aWeek(running, piano)).expectStatus().isOk();
+        practice.set("links", links(null, null));
+        assertThat(topicsNow()).containsExactly(running, piano);
+    }
+
+    @Test
+    void aLinkGoesWithWhatItNames() {
+        var run = aDefinition("SUNDAY", "10:00");
+        var practice = aDefinition("FRIDAY", "20:00");
+        var running = aTopic("Running", run);
+        var piano = aTopic("Piano", practice);
+        save(aWeek(running, piano)).expectStatus().isOk();
+        link(run, piano, practice);
+
+        piano.set("definitions", JSON.createArrayNode());
+        save(aWeek(running, piano)).expectStatus().isOk();
+        run.set("links", links(piano, null));
+        assertThat(topicsNow()).containsExactly(running, piano);
+
+        save(aWeek(running)).expectStatus().isOk();
+        run.set("links", links(null, null));
+        assertThat(topicsNow()).containsExactly(running);
     }
 
     @Test
@@ -277,7 +336,7 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         var topic = planned(past, started, moved, open);
         var movedBlock = blockOf(topic, THURSDAY);
         changeRepository.addIfNew(new FocusChange(UUID.randomUUID(), movedBlock.id(), Instant.EPOCH, null, null,
-                LocalDate.of(2026, 5, 16), LocalTime.of(10, 0), null));
+                LocalDate.of(2026, 5, 16), LocalTime.of(10, 0), null, null, null));
         var before = thisWeek(topic);
 
         edit(topic, later(past), later(started), later(moved), later(open));
@@ -295,7 +354,8 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         var definition = at(MONDAY, "18:00");
         var topic = planned(definition);
 
-        edit(topic, new BlockDefinition(definition.id(), FRIDAY, 45, LocalTime.of(18, 0), null, null));
+        edit(topic, new BlockDefinition(definition.id(), FRIDAY, 45, LocalTime.of(18, 0), null, null,
+                BlockLinks.NONE));
 
         assertThat(thisWeek(topic)).extracting(FocusBlock::day).containsExactly(LocalDate.of(2026, 5, 11));
         assertThat(nextWeek(topic)).extracting(FocusBlock::day).containsExactly(LocalDate.of(2026, 5, 22));
@@ -320,11 +380,47 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         var done = done(block.id());
         changeRepository.addIfNew(done);
         changeRepository.addIfNew(new FocusChange(UUID.randomUUID(), block.id(), Instant.EPOCH.plusSeconds(5), null,
-                null, null, null, done.id()));
+                null, null, null, null, null, done.id()));
 
         edit(topic);
 
         assertThat(thisWeek(topic)).isEmpty();
+    }
+
+    /// Both blocks of the one change stay, also when only the other one has the change.
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aBlockThatAChangeOfAnotherOneNamesStaysUntilThatIsUndone(boolean swap) {
+        var topic = planned(at(THURSDAY, "18:00"), at(FRIDAY, "18:00"));
+        var before = thisWeek(topic);
+        var changed = blockOf(topic, THURSDAY).id();
+        var named = blockOf(topic, FRIDAY).id();
+        var change = swap
+                ? new FocusChange(UUID.randomUUID(), changed, Instant.EPOCH, null, null, null, null, null, named, null)
+                : new FocusChange(UUID.randomUUID(), changed, Instant.EPOCH, BlockStatus.DONE, null, null, null, named,
+                        null, null);
+        changeRepository.addIfNew(change);
+
+        edit(topic);
+        assertThat(thisWeek(topic)).containsExactlyInAnyOrderElementsOf(before);
+
+        changeRepository.addIfNew(new FocusChange(UUID.randomUUID(), changed, Instant.EPOCH.plusSeconds(5), null,
+                null, null, null, null, null, change.id()));
+        plannerAt(MIDWEEK.atTime(LocalTime.NOON)).plan();
+        assertThat(thisWeek(topic)).isEmpty();
+    }
+
+    /// There is no edit for this in the app, so it goes around it.
+    private void link(JsonNode from, JsonNode countsFor, JsonNode other) {
+        var id = UUID.fromString(idOf(from));
+        var otherId = UUID.fromString(idOf(other));
+        var topic = topicRepository.findAll().stream()
+                .filter(candidate -> candidate.blockDefinitions().stream().anyMatch(block -> block.id().equals(id)))
+                .findFirst().orElseThrow();
+        var links = new BlockLinks(UUID.fromString(idOf(countsFor)), Set.of(otherId), otherId);
+        topicRepository.save(topic.withBlockDefinitions(topic.blockDefinitions().stream()
+                .map(block -> block.id().equals(id) ? block.withLinks(links) : block)
+                .collect(Collectors.toSet())));
     }
 
     private Topic planned(BlockDefinition... definitions) {
@@ -336,16 +432,19 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
     /// Saves these definitions on Wednesday at noon.
     private void edit(Topic topic, BlockDefinition... definitions) {
         topicRepository.save(new Topic(topic.id(), topic.name(), topic.priority(), true, false, topic.whenMissed(),
-                topic.shows(), topic.context(), topic.givesWay(), Set.of(definitions), topic.version()));
+                topic.shows(), topic.context(), topic.givesWay(), topic.ideas(), Set.of(definitions),
+                topic.version()));
         plannerAt(MIDWEEK.atTime(LocalTime.NOON)).plan();
     }
 
     private static BlockDefinition later(BlockDefinition definition) {
-        return new BlockDefinition(definition.id(), definition.weekday(), 45, LocalTime.of(21, 0), null, null);
+        return new BlockDefinition(definition.id(), definition.weekday(), 45, LocalTime.of(21, 0), null, null,
+                BlockLinks.NONE);
     }
 
     private static FocusChange done(UUID blockId) {
-        return new FocusChange(UUID.randomUUID(), blockId, Instant.EPOCH, BlockStatus.DONE, null, null, null, null);
+        return new FocusChange(UUID.randomUUID(), blockId, Instant.EPOCH, BlockStatus.DONE, null, null, null, null, null,
+                null);
     }
 
     private FocusPlanner plannerAt(LocalDateTime now) {
@@ -384,13 +483,23 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         var topic = JSON.createObjectNode().put("id", id()).put("name", name).put("active", true)
                 .put("removed", false).put("whenMissed", "RESCHEDULE").put("shows", "NONE")
                 .putNull("context").put("givesWay", false);
+        topic.set("ideas", JSON.createArrayNode());
         topic.set("definitions", arrayOf(definitions));
         return topic;
     }
 
     private static ObjectNode aDefinition(String weekday, String start) {
-        return JSON.createObjectNode().put("id", id()).put("weekday", weekday).put("minutes", 45)
+        var definition = JSON.createObjectNode().put("id", id()).put("weekday", weekday).put("minutes", 45)
                 .put("start", start).putNull("label").putNull("reminder");
+        definition.set("links", links(null, null));
+        return definition;
+    }
+
+    /// Links as the server sends them.
+    private static ObjectNode links(@Nullable JsonNode countsFor, @Nullable JsonNode other) {
+        var links = JSON.createObjectNode().put("countsFor", countsFor == null ? null : idOf(countsFor));
+        links.set("standsInFor", other == null ? JSON.createArrayNode() : JSON.createArrayNode().add(idOf(other)));
+        return links.put("swapsWith", other == null ? null : idOf(other));
     }
 
     private static ArrayNode arrayOf(ObjectNode... nodes) {

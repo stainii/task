@@ -9,6 +9,8 @@
       "reason": null,
       "day": null,
       "start": null,
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     },
     {
@@ -19,6 +21,8 @@
       "reason": null,
       "day": null,
       "start": null,
+      "replaces": null,
+      "swapsWith": null,
       "voids": "aaaaaaaa-0000-0000-0000-000000000009"
     }
   ],
@@ -26,6 +30,7 @@
     "status": "DONE",
     "reason": null,
     "day": null,
-    "start": null
+    "start": null,
+    "replaces": null
   }
 }

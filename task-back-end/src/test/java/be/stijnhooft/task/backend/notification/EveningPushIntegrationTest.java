@@ -149,6 +149,6 @@ class EveningPushIntegrationTest extends AbstractIntegrationTestCases {
 
     private void tickOff(FocusBlock block) {
         changeRepository.addIfNew(new FocusChange(UUID.randomUUID(), block.id(), Instant.now(clock),
-                BlockStatus.DONE, null, null, null, null));
+                BlockStatus.DONE, null, null, null, null, null, null));
     }
 }

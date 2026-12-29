@@ -9,6 +9,8 @@
       "reason": "FAMILY",
       "day": null,
       "start": null,
+      "replaces": null,
+      "swapsWith": null,
       "voids": null
     }
   ],
@@ -16,6 +18,7 @@
     "status": "NOT_DONE",
     "reason": "FAMILY",
     "day": null,
-    "start": null
+    "start": null,
+    "replaces": null
   }
 }

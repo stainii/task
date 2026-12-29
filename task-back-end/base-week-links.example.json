@@ -1,0 +1,13 @@
+{
+  "links": [
+    {
+      "block": { "topic": "Running", "weekday": "SUNDAY", "label": "Sunday morning" },
+      "standsInFor": [
+        { "topic": "Running", "weekday": "MONDAY", "start": "07:15" },
+        { "topic": "Piano", "weekday": "FRIDAY", "start": "20:00" }
+      ],
+      "swapsWith": { "topic": "Piano", "weekday": "TUESDAY", "start": "20:00" },
+      "countsFor": "Chores"
+    }
+  ]
+}

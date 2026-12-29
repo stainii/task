@@ -54,7 +54,7 @@
       <li
         class="block"
         [class.running]="running"
-        [class.done]="entry.status === 'DONE'"
+        [class.done]="countsAsDone(entry.status)"
         [class.not-done]="entry.status === 'NOT_DONE'"
         [style.--topic]="colour(entry.topic)"
       >
@@ -81,8 +81,12 @@
               }
             </p>
           </div>
-          @if (entry.status === 'DONE') {
-            <span class="ticked"><app-glyph name="complete" />Done</span>
+          @if (countsAsDone(entry.status)) {
+            <span class="ticked"
+              ><app-glyph name="complete" />{{
+                entry.status === 'DONE' ? 'Done' : 'Replaced'
+              }}</span
+            >
           } @else if (entry.status === 'NOT_DONE') {
             <span class="skipped">Not done</span>
           } @else {
@@ -96,6 +100,15 @@
             </button>
           }
         </div>
+
+        @if (pickOffer(entry); as offer) {
+          <button type="button" class="swap" (click)="swap(entry, offer.partner)">
+            {{ offer.label }}
+          </button>
+        }
+        @if (showsIdea(entry)) {
+          <app-block-idea [target]="entry" />
+        }
 
         @if (running) {
           <p class="left">{{ duration(running.minutesLeft) }} left</p>

@@ -100,6 +100,9 @@ function focusAct(change: FocusChange): string {
   if (change.day !== null) {
     return 'moved';
   }
+  if (change.swapsWith !== null) {
+    return 'swapped';
+  }
   switch (change.status) {
     case 'NOT_DONE':
       return 'marked not done';

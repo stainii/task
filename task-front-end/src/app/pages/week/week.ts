@@ -14,6 +14,7 @@ const PIXELS_PER_HOUR = 56;
 
 const STATE_WORDS: Record<BlockState, string> = {
   DONE: 'Done',
+  REPLACED: 'Replaced',
   NOT_DONE: 'Not done',
   MISSED: 'Missed',
   PLANNED: 'Planned',

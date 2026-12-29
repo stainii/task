@@ -102,6 +102,42 @@ The rules for applying changes are ADR-0004's, and there are no others:
 you did, and it names the block it replaces. The other block is *replaced* for as long as a change
 that counts says so. One undo therefore restores both, and there is no half-finished state.
 
+*Refined by [#112](https://github.com/stainii/task/issues/112):*
+
+- **The replaced block belongs to the status it came with**, like the reason. So opening the block you did
+  restores both as well.
+- **What you did yourself stays done.** A block that is done itself does not become *replaced*.
+- **A replaced block takes no time**, sends no push, and is not asked about in the review.
+- **A swap is one change too.** It names the other block, and the two exchange their topics. Each block keeps its
+  own day, time and length, so nothing new overlaps. A swap that is undone puts both back.
+- **The definition moves with the topic**, because it holds the links below. So a block that got another topic also
+  offers what that topic's block offers.
+- **When the first of a pair is missed or not done, picking the other activity is the same swap.** The first moment
+  then has the topic you did not pick, and keeps its status.
+- **Both blocks count as changed when the base week is edited.** So planning leaves the other one alone too, until
+  the change is undone.
+- The server refuses a change that names a block of another week, or itself. An unknown block is a `404`. It does
+  not check the links, as it does not check that a moment is free.
+
+### Links between blocks are data
+
+*Added by [#112](https://github.com/stainii/task/issues/112).*
+
+A block definition may name three things: another **topic it counts for**, the definitions it may **stand in for**,
+and the one it may **swap with**. The client offers what follows from that, and no rule in code names a topic.
+
+- The links come from the file with the first base week. A one-off command can replace them later. The app shows them
+  and cannot change them.
+- **A save of the base week keeps the links that are stored**, whatever the edit says about them. A link to a topic
+  or a block that the edit removes goes with it. Two blocks that are swapped can still go back.
+- *Counts for* replaces the first open block of that topic in the week. A missed block is open, so it can be the
+  one. The button names it before you tap.
+- When that topic has no open block left, the block is simply done.
+- The app does not offer to count for a topic that is paused.
+
+A topic may also have **ideas**. A block shows one of them, with a button for another. Which one is not stored.
+Ideas are part of the base week, so they are edited online only.
+
 ### Planning a week twice adds nothing
 
 The server plans this week and next week. It does so hourly, at start-up, and when the base week is
@@ -149,8 +185,8 @@ a moment is free: the user may choose to overlap.
 
 - An allowed moment has a weekday and a time. It may name one topic and a maximum duration, and it may
   say that it costs free time.
-- A moment is free when no other block and no fixed hour is there. A block that is *not done* takes no
-  time. An allowed moment may say that it lies **during fixed hours**, such as sport in a lunch break.
+- A moment is free when no other block and no fixed hour is there. A block that is *not done* or *replaced* takes
+  no time. An allowed moment may say that it lies **during fixed hours**, such as sport in a lunch break.
   Then fixed hours do not make it taken. Without that mark, a moment inside working hours would never be
   offered.
 - The offer is simply the earliest free moment, also when it costs free time. The offer says so.

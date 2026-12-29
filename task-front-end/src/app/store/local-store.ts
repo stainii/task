@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
-import { AllowedMoment, FocusWeeks, Topic } from '../domain/focus';
+import { AllowedMoment, FocusWeeks, NO_LINKS, Topic } from '../domain/focus';
 import { FocusChange, QueuedFocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -440,7 +440,9 @@ export class LocalStore {
     const refused = await request<RefusedFocusChange[]>(
       db.transaction('focusRefusals').objectStore('focusRefusals').getAll(),
     );
-    return refused.sort((a, b) => Date.parse(a.change.dateTime) - Date.parse(b.change.dateTime));
+    return refused
+      .map((one) => ({ ...one, change: complete(one.change) }))
+      .sort((a, b) => Date.parse(a.change.dateTime) - Date.parse(b.change.dateTime));
   }
 
   /** Queues a refused change again, behind what waits already. An unknown id is a no-op. */
@@ -763,9 +765,12 @@ function changesOf(weeks: FocusWeeks): readonly FocusChange[] {
   return ((weeks as Partial<FocusWeeks>).changes ?? []).map(complete);
 }
 
-/** A change that was stored before #108 has only a status and a void. */
+/** A change that was stored before #108 has only a status and a void, and one before #112 names no other block. */
 function complete(change: FocusChange): FocusChange {
-  return { ...{ reason: null, day: null, start: null }, ...change };
+  return {
+    ...{ reason: null, day: null, start: null, replaces: null, swapsWith: null },
+    ...change,
+  };
 }
 
 /** Weeks that were stored before #108 have none. */
@@ -773,9 +778,14 @@ function allowedMomentsOf(weeks: FocusWeeks): readonly AllowedMoment[] {
   return (weeks as Partial<FocusWeeks>).allowedMoments ?? [];
 }
 
-/** A topic that was stored before #109 says nothing about its base week. */
+/** A topic that was stored before #109 says nothing about its base week, and one before #112 has no ideas or links. */
 function completeTopic(topic: Topic): Topic {
-  return { ...{ removed: false, definitions: [] }, ...topic };
+  const { definitions = [], ...fields } = topic as Partial<Topic> & Omit<Topic, 'definitions'>;
+  return {
+    ...{ removed: false, ideas: [] },
+    ...fields,
+    definitions: definitions.map((definition) => ({ ...{ links: NO_LINKS }, ...definition })),
+  };
 }
 
 interface Held {

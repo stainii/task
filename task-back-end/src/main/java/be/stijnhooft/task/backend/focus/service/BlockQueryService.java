@@ -3,9 +3,8 @@ package be.stijnhooft.task.backend.focus.service;
 import be.stijnhooft.task.backend.focus.EveningReview;
 import be.stijnhooft.task.backend.focus.StartingBlock;
 import be.stijnhooft.task.backend.focus.StartingBlocks;
-import be.stijnhooft.task.backend.focus.domain.BlockOutcome;
+import be.stijnhooft.task.backend.focus.domain.BlockNow;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
-import be.stijnhooft.task.backend.focus.domain.FocusChange;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
@@ -17,12 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -75,11 +72,7 @@ public class BlockQueryService implements StartingBlocks, EveningReview {
     /// The blocks that were planned on these days, with their changes applied.
     private List<BlockNow> blocksBetween(LocalDate first, LocalDate last) {
         var blocks = blockRepository.findByDayBetween(first, last);
-        var changes = changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList()).stream()
-                .collect(Collectors.groupingBy(FocusChange::blockId));
-        return blocks.stream()
-                .map(block -> new BlockNow(block, BlockOutcome.after(changes.getOrDefault(block.id(), List.of()))))
-                .toList();
+        return BlockNow.of(blocks, changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList()));
     }
 
     private Map<UUID, String> topicNamesOf(List<BlockNow> blocks) {
@@ -90,12 +83,5 @@ public class BlockQueryService implements StartingBlocks, EveningReview {
 
     private static String nameOf(BlockNow now, Map<UUID, String> names) {
         return Objects.requireNonNull(names.get(now.block().topicId()));
-    }
-
-    private record BlockNow(FocusBlock block, BlockOutcome outcome) {
-
-        Optional<LocalDateTime> start() {
-            return block.startOrReminder(outcome);
-        }
     }
 }

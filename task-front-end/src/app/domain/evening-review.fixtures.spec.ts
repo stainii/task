@@ -12,10 +12,14 @@ import { aBlock, aTopic, someWeeks } from './focus.mother';
 
 const FIXTURES = resolve(process.cwd(), '..', 'focus-fixtures', 'review');
 
+/** The ids that the changes in the files have. */
+const ASKED_ABOUT = '00000000-0000-4000-8000-0000000000aa';
+const ANOTHER = '00000000-0000-4000-8000-0000000000bb';
+
 interface Fixture {
   readonly rule: string;
   readonly evening: IsoDate;
-  readonly block: Omit<FocusBlock, 'id' | 'topicId'>;
+  readonly block: Omit<FocusBlock, 'id' | 'definitionId' | 'topicId'>;
   readonly changes: readonly FocusChange[];
   readonly askedAbout: boolean;
 }
@@ -32,9 +36,10 @@ describe('the shared fixtures for the evening review', () => {
 
     it(`${file}: ${fixture.rule}`, () => {
       const topic = aTopic();
-      const block = aBlock(topic, fixture.block);
-      const changes = fixture.changes.map((change) => ({ ...change, blockId: block.id }));
-      const weeks = someWeeks({ topics: [topic], blocks: [block], changes });
+      const block = aBlock(topic, { ...fixture.block, id: ASKED_ABOUT });
+      const other = aBlock(topic, { id: ANOTHER, day: '2026-05-11', start: null, label: 'Monday' });
+      const { changes } = fixture;
+      const weeks = someWeeks({ topics: [topic], blocks: [block, other], changes });
 
       expect(blocksToReview(weeks, fixture.evening)).toHaveLength(fixture.askedAbout ? 1 : 0);
     });

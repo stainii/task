@@ -15,6 +15,8 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /// The file with the first base week. `task-back-end/base-week.example.json` shows its shape.
 ///
@@ -36,6 +38,47 @@ record BaseWeekFile(
                         .anyMatch(topic -> topic != null && Objects.equals(topic.name(), moment.topic())));
     }
 
+    @AssertTrue(message = "must have different names")
+    boolean isEachBlockNamedOnce() {
+        var names = blocks().map(BlockEntry::name).filter(Objects::nonNull).toList();
+        return names.stream().distinct().count() == names.size();
+    }
+
+    @AssertTrue(message = "may name only another topic or another block of this file")
+    boolean isEveryLinkToAnotherOne() {
+        return topics == null || topics.stream()
+                .filter(topic -> topic != null && topic.blocks() != null)
+                .allMatch(topic -> topic.blocks().stream().filter(Objects::nonNull).allMatch(block ->
+                        (block.countsFor() == null || isAnotherTopic(topic, block.countsFor()))
+                                && Stream.concat(block.namesOfStandIns(), Stream.ofNullable(block.swapsWith()))
+                                .allMatch(name -> !name.equals(block.name()) && blockNamed(name).isPresent())));
+    }
+
+    @AssertTrue(message = "must name each other when they swap")
+    boolean isEveryPairMutual() {
+        return blocks()
+                .filter(block -> block.swapsWith() != null)
+                .allMatch(block -> blockNamed(block.swapsWith())
+                        .filter(other -> other.swapsWith() != null && other.swapsWith().equals(block.name()))
+                        .isPresent());
+    }
+
+    private boolean isAnotherTopic(TopicEntry own, String name) {
+        return !name.equals(own.name())
+                && topics.stream().anyMatch(topic -> topic != null && name.equals(topic.name()));
+    }
+
+    private Optional<BlockEntry> blockNamed(@Nullable String name) {
+        return blocks().filter(block -> name != null && name.equals(block.name())).findFirst();
+    }
+
+    private Stream<BlockEntry> blocks() {
+        return topics == null ? Stream.empty() : topics.stream()
+                .filter(topic -> topic != null && topic.blocks() != null)
+                .flatMap(topic -> topic.blocks().stream())
+                .filter(Objects::nonNull);
+    }
+
     record TopicEntry(
             @NotBlank String name,
             @NotNull WhenMissed whenMissed,
@@ -45,12 +88,24 @@ record BaseWeekFile(
             @NotNull List<@NotNull @Valid BlockEntry> blocks) implements OfTopic {
     }
 
+    /// @param name        only for the links of other blocks. It is not stored
+    /// @param countsFor   the name of another topic
+    /// @param standsInFor the names of the blocks it may replace
+    /// @param swapsWith   the name of the other block of the pair, which names this one
     record BlockEntry(
             @NotNull DayOfWeek weekday,
             @NotNull @Positive Integer minutes,
             @Nullable LocalTime start,
             @Nullable String label,
-            @Nullable LocalTime reminder) implements OfBlock {
+            @Nullable LocalTime reminder,
+            @Nullable String name,
+            @Nullable String countsFor,
+            @Nullable List<@NotNull String> standsInFor,
+            @Nullable String swapsWith) implements OfBlock {
+
+        Stream<String> namesOfStandIns() {
+            return standsInFor == null ? Stream.empty() : standsInFor.stream().filter(Objects::nonNull);
+        }
     }
 
     record FixedHoursEntry(

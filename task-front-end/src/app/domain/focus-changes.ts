@@ -10,6 +10,12 @@ import { IsoDate } from './dates';
 
 export type BlockStatus = 'OPEN' | 'DONE' | 'NOT_DONE';
 
+/**
+ * *Replaced* is a block that another one counted for. No change sets it: it follows from the change on that other
+ * block, so `blocksNow` works it out.
+ */
+export type StatusNow = BlockStatus | 'REPLACED';
+
 export type NotDoneReason = 'FAMILY' | 'SOMETHING_ELSE' | 'NOT_IN_THE_MOOD';
 
 /** What a change sets on its block, and what a block looks like with all its changes applied. */
@@ -20,6 +26,8 @@ interface Fields<Status> {
   /** Where it moves to. Always together with `start`. */
   readonly day: IsoDate | null;
   readonly start: string | null;
+  /** The other block that it counts for as well. Only with the status `DONE`. */
+  readonly replaces: string | null;
 }
 
 /** A `day` of null means that the block is where it was planned. */
@@ -32,6 +40,8 @@ export interface FocusChange extends Fields<BlockStatus | null> {
   readonly blockId: string;
   /** This device's clock, as an ISO-8601 instant. */
   readonly dateTime: string;
+  /** The other block that it exchanges its topic with. */
+  readonly swapsWith: string | null;
   readonly voids: string | null;
 }
 
@@ -52,34 +62,38 @@ export interface RefusedFocusChange extends QueuedFocusChange {
 }
 
 /**
- * Applies all changes of one block, in whatever order they arrived.
+ * The changes that set something and were not undone, newest first.
  *
  * It walks from the newest to the oldest. A void only removes an earlier change, so this order meets the
- * void first. The first status that was not voided wins, and so does the first move.
+ * void first.
  */
-export function outcomeAfter(changes: readonly FocusChange[]): BlockOutcome {
+export function thatCount(changes: readonly FocusChange[]): readonly FocusChange[] {
   const voided = new Set<string>();
-  let status: FocusChange | undefined;
-  let move: FocusChange | undefined;
-  for (const change of [...changes].sort(newestFirst)) {
+  return [...changes].sort(newestFirst).filter((change) => {
     if (voided.has(change.id)) {
-      continue;
+      return false;
     }
     if (change.voids !== null) {
       voided.add(change.voids);
     }
-    if (change.status !== null) {
-      status ??= change;
-    }
-    if (change.day !== null) {
-      move ??= change;
-    }
-  }
+    return change.voids === null;
+  });
+}
+
+/**
+ * Applies all changes of one block, in whatever order they arrived. The newest status wins, and so does the
+ * newest move.
+ */
+export function outcomeAfter(changes: readonly FocusChange[]): BlockOutcome {
+  const counting = thatCount(changes);
+  const status = counting.find((change) => change.status !== null);
+  const move = counting.find((change) => change.day !== null);
   return {
     status: status?.status ?? 'OPEN',
     reason: status?.reason ?? null,
     day: move?.day ?? null,
     start: move?.start ?? null,
+    replaces: status?.replaces ?? null,
   };
 }
 
@@ -89,13 +103,16 @@ function newestFirst(a: FocusChange, b: FocusChange): number {
   );
 }
 
+/** What an act may set on a block. */
+export type ChangeFields = Partial<BlockOutcome & Pick<FocusChange, 'swapsWith'>>;
+
 /**
  * A change that sets these fields. It is stamped after the `earlier` changes of its block, because one of
  * them may come from a device whose clock is ahead. What the user does now has to win.
  */
 export function blockChange(
   blockId: string,
-  fields: Partial<BlockOutcome>,
+  fields: ChangeFields,
   earlier: readonly FocusChange[],
   now: Date,
 ): FocusChange {
@@ -107,6 +124,8 @@ export function blockChange(
     reason: null,
     day: null,
     start: null,
+    replaces: null,
+    swapsWith: null,
     ...fields,
     voids: null,
   };
@@ -122,6 +141,8 @@ export function undoChange(change: FocusChange, now: Date): FocusChange {
     reason: null,
     day: null,
     start: null,
+    replaces: null,
+    swapsWith: null,
     voids: change.id,
   };
 }

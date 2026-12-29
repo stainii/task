@@ -1,20 +1,23 @@
 import { inject, Injectable } from '@angular/core';
 
 import { NOW } from '../clock';
+import { replacementsFor } from '../domain/block-links';
 import { IsoDate, today } from '../domain/dates';
 import { BlockNow, minuteAt } from '../domain/focus';
 import {
   blockChange,
-  BlockOutcome,
+  ChangeFields,
   FocusChange,
   NotDoneReason,
+  thatCount,
   undoChange,
 } from '../domain/focus-changes';
 import { FreeMoment, freeMoments } from '../domain/free-moments';
 import { LocalStore } from '../store/local-store';
 import { SyncService } from '../sync/sync';
+import { BlockSheets } from './block-sheets';
 import { Toasts, ToastOffer } from './toasts';
-import { momentLabel } from './wording';
+import { blockName, momentLabel } from './wording';
 
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
@@ -26,11 +29,60 @@ export class BlockActs {
   private readonly sync = inject(SyncService);
   private readonly store = inject(LocalStore);
   private readonly toasts = inject(Toasts);
+  private readonly sheets = inject(BlockSheets);
   private readonly now = inject(NOW);
 
   /** Ticks off a block, and none of its tasks. */
-  finish(target: BlockNow): Promise<void> {
-    return this.act(target, { status: 'DONE' }, `Done — ${target.topic.name}`);
+  async finish(target: BlockNow): Promise<void> {
+    const weeks = await this.store.focusWeeks();
+    const found = weeks === null ? null : replacementsFor(weeks, target);
+    const mayReplace = !!found && (!!found.countsFor?.block || found.standsInFor.length > 0);
+    return this.act(
+      target,
+      { status: 'DONE' },
+      `Done — ${target.topic.name}`,
+      mayReplace
+        ? () => ({ label: 'Counts for…', take: () => this.sheets.open(target.block.id) })
+        : undefined,
+    );
+  }
+
+  /** Ticks off a block that counts for another one as well. It is one change, so one undo restores both. */
+  finishFor(target: BlockNow, other: BlockNow): Promise<void> {
+    return this.act(
+      target,
+      { status: 'DONE', replaces: other.block.id },
+      `Done — ${target.topic.name}. Counts for ${blockName(other)}.`,
+    );
+  }
+
+  /**
+   * Exchanges the topics of two blocks, for this week. When they are swapped already it takes that back, so the
+   * same tap goes both ways.
+   */
+  async swap(target: BlockNow, partner: BlockNow): Promise<void> {
+    const pair = [target, partner];
+    const swaps = pair
+      .flatMap(({ changes }) => thatCount(changes))
+      .filter(({ blockId, swapsWith }) =>
+        pair.every(({ block }) => block.id === blockId || block.id === swapsWith),
+      );
+    const now = this.now();
+    const changes =
+      target.swappedWith === partner.block.id
+        ? swaps.map((swap) => undoChange(swap, now))
+        : [
+            blockChange(
+              target.block.id,
+              { swapsWith: partner.block.id },
+              pair.flatMap((one) => one.changes),
+              now,
+            ),
+          ];
+    await this.record(target, changes);
+    this.toasts.offerUndo(`Swapped — ${target.topic.name} and ${partner.topic.name}`, () =>
+      this.undo(target, changes),
+    );
   }
 
   reopen(target: BlockNow): Promise<void> {
@@ -76,17 +128,26 @@ export class BlockActs {
   }
 
   private async act(
-    { block, topic, changes }: BlockNow,
-    fields: Partial<BlockOutcome>,
+    target: BlockNow,
+    fields: ChangeFields,
     said: string,
     offer?: (change: FocusChange) => ToastOffer,
   ): Promise<void> {
-    const record = (change: FocusChange) =>
-      this.sync.recordFocusChange({ change, topic: topic.name, day: block.day });
-    const change = blockChange(block.id, fields, changes, this.now());
-    await record(change);
-    this.toasts.offerUndo(said, () => record(undoChange(change, this.now())), {
-      offer: offer?.(change),
-    });
+    const change = blockChange(target.block.id, fields, target.changes, this.now());
+    await this.record(target, [change]);
+    this.toasts.offerUndo(said, () => this.undo(target, [change]), { offer: offer?.(change) });
+  }
+
+  private undo(target: BlockNow, changes: readonly FocusChange[]): Promise<void> {
+    return this.record(
+      target,
+      changes.map((change) => undoChange(change, this.now())),
+    );
+  }
+
+  private async record({ block, topic }: BlockNow, changes: readonly FocusChange[]): Promise<void> {
+    for (const change of changes) {
+      await this.sync.recordFocusChange({ change, topic: topic.name, day: block.day });
+    }
   }
 }

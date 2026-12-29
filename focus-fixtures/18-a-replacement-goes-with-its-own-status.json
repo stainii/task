@@ -1,0 +1,36 @@
+{
+  "rule": "The replaced block belongs to the status it came with, so a newer status takes it away.",
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T18:00:00Z",
+      "status": "DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": "11111111-0000-0000-0000-000000000002",
+      "swapsWith": null,
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-13T19:00:00Z",
+      "status": "OPEN",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": null,
+      "swapsWith": null,
+      "voids": null
+    }
+  ],
+  "expected": {
+    "status": "OPEN",
+    "reason": null,
+    "day": null,
+    "start": null,
+    "replaces": null
+  }
+}

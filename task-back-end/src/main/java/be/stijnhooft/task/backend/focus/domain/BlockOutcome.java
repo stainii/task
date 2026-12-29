@@ -18,11 +18,13 @@ import java.util.UUID;
 ///
 /// @param reason set only when the block is not done, and even then optional
 /// @param day    where the block was moved to, together with `start`. Null when it is where it was planned
+/// @param replaces the block it counted for as well. Only when it is done, and even then optional
 public record BlockOutcome(
         BlockStatus status,
         @Nullable NotDoneReason reason,
         @Nullable LocalDate day,
-        @Nullable LocalTime start) {
+        @Nullable LocalTime start,
+        @Nullable UUID replaces) {
 
     /// By the client's clock. Equal times fall back on the id **as text**, because `UUID#compareTo` orders
     /// differently from the client.
@@ -40,7 +42,13 @@ public record BlockOutcome(
                 status == null || status.status() == null ? BlockStatus.OPEN : status.status(),
                 status == null ? null : status.reason(),
                 move == null ? null : move.day(),
-                move == null ? null : move.start());
+                move == null ? null : move.start(),
+                status == null ? null : status.replaces());
+    }
+
+    /// The same block when another one counted for it. What you did yourself stays done.
+    BlockOutcome replaced() {
+        return status == BlockStatus.DONE ? this : new BlockOutcome(BlockStatus.REPLACED, null, day, start, null);
     }
 
     /// The changes that set something and were not undone, newest first.

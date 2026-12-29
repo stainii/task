@@ -1,5 +1,13 @@
 import { FocusChange, QueuedFocusChange } from './focus-changes';
-import { AllowedMoment, BlockDefinition, FixedHours, FocusBlock, FocusWeeks, Topic } from './focus';
+import {
+  AllowedMoment,
+  BlockDefinition,
+  FixedHours,
+  FocusBlock,
+  FocusWeeks,
+  NO_LINKS,
+  Topic,
+} from './focus';
 
 /** Builders for tests. Imported only by `*.spec.ts`. */
 
@@ -15,6 +23,7 @@ export function aTopic(overrides: Partial<Topic> = {}): Topic {
     shows: 'NONE',
     context: null,
     givesWay: false,
+    ideas: [],
     definitions: [],
     ...overrides,
   };
@@ -29,6 +38,7 @@ export function aDefinition(overrides: Partial<BlockDefinition> = {}): BlockDefi
     start: '18:00',
     label: null,
     reminder: null,
+    links: NO_LINKS,
     ...overrides,
   };
 }
@@ -37,6 +47,7 @@ export function aDefinition(overrides: Partial<BlockDefinition> = {}): BlockDefi
 export function aBlock(topic: Topic, overrides: Partial<FocusBlock> = {}): FocusBlock {
   return {
     id: `block-${++minted}`,
+    definitionId: `definition-${++minted}`,
     topicId: topic.id,
     day: '2026-05-13',
     minutes: 60,
@@ -104,6 +115,8 @@ export function aChange(overrides: Partial<FocusChange> = {}): FocusChange {
     reason: null,
     day: null,
     start: null,
+    replaces: null,
+    swapsWith: null,
     voids: null,
     ...overrides,
   };

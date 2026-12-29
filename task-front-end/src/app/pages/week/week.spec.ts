@@ -235,6 +235,17 @@ describe('the Week screen', () => {
     expect(spoken('h2')).toEqual(['0 of 2 blocks done']);
   });
 
+  it('counts a replaced block as done, with a check of its own', async () => {
+    const replaced = aBlock(piano, { day: '2026-05-14' });
+    const other = aBlock(piano, { day: '2026-05-11' });
+    const changes = [aChange({ blockId: other.id, replaces: replaced.id })];
+    await render(someWeeks({ topics: [piano], blocks: [replaced, other], changes }));
+
+    expect(spoken('[role=cell] .block.replaced')).toEqual(['Replaced, 18:00']);
+    expect(element().querySelectorAll('[role=cell] app-glyph')).toHaveLength(2);
+    expect(spoken('h2')).toEqual(['2 of 2 blocks done']);
+  });
+
   it('opens the sheet from the grid and from the hour schedule', async () => {
     const block = aBlock(piano);
     const sheets = TestBed.inject(BlockSheets);

@@ -17,18 +17,43 @@ fixture.**
       "id": "…", "blockId": "…", "dateTime": "…Z",
       "status": "NOT_DONE", "reason": "FAMILY",
       "day": null, "start": null,
+      "replaces": null, "swapsWith": null,
       "voids": null
     }
   ],
-  "expected": { "status": "NOT_DONE", "reason": "FAMILY", "day": null, "start": null }
+  "expected": { "status": "NOT_DONE", "reason": "FAMILY", "day": null, "start": null, "replaces": null }
 }
 ```
 
 - `changes` are all for one block, in the order they arrive. Both suites also apply them reversed and
   rotated, and expect the same answer.
-- A change sets the `status`, or the `day` and `start`, or both. Or it `voids` another change, and then
-  it sets nothing. A `reason` needs the status `NOT_DONE`.
+- A change sets the `status`, or the `day` and `start`, or both. Or it only swaps, with `swapsWith`. Or it only
+  `voids` another change. A `reason` needs the status `NOT_DONE`.
+- `replaces` and `swapsWith` are the id of another block. `replaces` needs the status `DONE`.
 - An expected `day` and `start` of null mean that the block is where it was planned.
+
+## What blocks do to each other
+
+A block can replace another one, or swap its topic with it. So the files in `together/` have several blocks of one
+week, and say what becomes of each.
+
+```jsonc
+{
+  "rule": "the one sentence this fixture exists to pin",
+  "blocks": [{ "id": "…", "definitionId": "…", "topicId": "…", "day": "2026-05-13", "start": "18:00" }],
+  "changes": [],
+  "expected": [
+    {
+      "id": "…", "status": "REPLACED", "reason": null,
+      "definitionId": "…", "topicId": "…",
+      "day": "2026-05-13", "start": "18:00"
+    }
+  ]
+}
+```
+
+- `blocks` and `expected` have the same order. The `changes` have the format above, for any of the blocks.
+- An expected `day` and `start` are where the block is now.
 
 ## Where a block may move
 
@@ -61,13 +86,15 @@ that day that end at 21:00 or earlier.
 }
 ```
 
-- `block` is the plan. The `changes` have the format above.
+- `block` is the plan. The `changes` have the format above. The block has the id that ends in `aa`, and one that ends
+  in `bb` is another block of the same week.
 
 ## Running them
 
 Adding a file adds a test on both sides. Both suites fail when they find no files.
 
-- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, `MoveFixtureTest.java` for `moves/`
+- Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, `TogetherFixtureTest.java` for
+  `together/`, `MoveFixtureTest.java` for `moves/`
   and `ReviewFixtureTest.java` for `review/`
-- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`,
+- TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`, `focus.fixtures.spec.ts` for `together/`,
   `free-moments.fixtures.spec.ts` for `moves/` and `evening-review.fixtures.spec.ts` for `review/`
