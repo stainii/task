@@ -1,0 +1,729 @@
+<!doctype html>
+<!--
+  THROWAWAY PROTOTYPE: issue #123.
+  "Which week view works best for editing the base week on a phone?"
+  Three variants of the Base week screen, switchable via ?variant=A|B|C and the bar at the bottom:
+    A  an hour schedule per day    swipe between days, tap an empty hour, tap a block
+    B  the whole week              seven narrow columns, hold a block and drag it
+    C  topics by day               the table of Week, tap a cell
+  One self-contained file, so it can be sent to a phone. All data is invented (see
+  task-back-end/base-week.example.json). State lives in memory: no save, no server, no storage.
+  The variants share one state, so an edit in A shows in B and C. They also share the form in the sheet:
+  the question is about the week view, not about the form.
+  Do not copy this code into the app. DELETE ME once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PROTOTYPE: edit the base week</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: light-dark(#1c1b1f, #e6e1e5);
+    --muted: light-dark(#5f6368, #a8a2ab);
+    --line: light-dark(#e3e3e6, #3a3840);
+    --surface: light-dark(#fff, #1e1c22);
+    --bg: light-dark(#f6f6f8, #141317);
+    --chip: light-dark(#eceef7, #2b2934);
+    --accent: light-dark(#3f51b5, #aab4ff);
+    --bad: light-dark(#c62828, #ff8a80);
+    --t1: light-dark(#2e7d32, #8bd18e);
+    --t2: light-dark(#d9480f, #ff9d6b);
+    --t3: light-dark(#3f51b5, #aab4ff);
+    --t4: light-dark(#b0307c, #f29ccb);
+    --t5: light-dark(#5b5f6b, #b9bdc9);
+    --t6: light-dark(#0b7285, #6fcfe0);
+    --bar: 58px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    padding-bottom: calc(var(--bar) + 76px + env(safe-area-inset-bottom));
+  }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  h2, h3, p, ul { margin: 0; padding: 0; }
+  .note { font-size: 13px; color: var(--muted); }
+
+  /* the app around it */
+  .appbar {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; height: 56px;
+    padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .appbar span:first-child {
+    flex: 1; padding: 7px 14px; font-size: 14px; color: var(--muted); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 999px;
+  }
+  .appbar span + span { color: var(--muted); letter-spacing: 2px; }
+  .tabs { display: flex; gap: 4px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .tabs span { padding: 10px 8px; font-size: 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tabs .on { color: var(--accent); border-color: var(--accent); }
+  main { max-width: 640px; margin: 0 auto; padding: 10px 12px; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .head h2 { flex: 1; font-size: 20px; }
+  .btn {
+    min-height: 44px; padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--accent);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .btn.primary { color: var(--bg); background: var(--accent); border-color: transparent; }
+  .btn.remove { color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  /* what the variants share: how a block looks */
+  .block {
+    display: block; overflow: hidden; margin: 0; padding: 0; text-align: left; border-radius: 6px;
+    color: var(--ink); border: 1px solid var(--topic);
+    background: color-mix(in srgb, var(--topic) 16%, var(--surface));
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .block.paused { opacity: .5; border-style: dashed; }
+  .block.clash { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+  .block.ghost { border-style: dashed; border-width: 2px; }
+  .block.sel { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 3 !important; }
+  .fixed { position: absolute; inset-inline: 0; background: var(--chip); }
+  .fixed.sel, .moment.sel { outline: 3px solid var(--accent); z-index: 3; }
+  .hours { position: relative; border-radius: 8px; cursor: copy;
+    background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px var(--h)) var(--surface); }
+  .hours .block { position: absolute; z-index: 1; }
+
+  /* ---------- A: an hour schedule per day ---------- */
+  .strip {
+    position: sticky; top: 56px; z-index: 4; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+    margin: 8px -12px 0; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .strip button {
+    display: grid; justify-items: center; gap: 3px; padding: 4px 0 5px; font-size: 13px; font-weight: 600;
+    color: var(--muted); background: none; border: 1px solid transparent; border-radius: 8px;
+  }
+  .strip [aria-pressed=true] { color: var(--accent); background: var(--surface); border-color: var(--accent); }
+  .mini { position: relative; width: 26px; height: 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .mini i { position: absolute; inset-inline: 0; min-height: 2px; background: var(--c); }
+  .dots { display: flex; gap: 2px; height: 6px; }
+  .dots i { width: 6px; height: 6px; background: var(--c); border-radius: 50%; }
+  .pager {
+    display: grid; grid-template-columns: repeat(7, 100%); grid-template-rows: auto auto; column-gap: 12px;
+    margin-inline: -12px; padding: 0 12px; scroll-padding-inline: 12px;
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  .pager::-webkit-scrollbar { display: none; }
+  .aday { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; }
+  .aday .top { padding: 10px 2px 12px; }
+  .aday h3 { font-size: 16px; }
+  .untimed { display: grid; gap: 6px; margin-top: 6px; }
+  .untimed .block { width: 100%; min-height: 44px; padding: 5px 10px; line-height: 1.3; }
+  .untimed small, .aday .block small { color: var(--muted); font-size: 12px; }
+  .addwords {
+    min-height: 40px; padding: 0 10px; text-align: left; font-size: 13px; color: var(--muted);
+    background: none; border: 1px dashed var(--line); border-radius: 6px;
+  }
+  .abody { display: grid; grid-template-columns: 38px minmax(0, 1fr) 92px; }
+  .axis { position: relative; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .axis span { position: absolute; right: 5px; line-height: 1; transform: translateY(-50%); }
+  .axis span:first-child { transform: none; }
+  .abody .hours { border-radius: 8px 0 0 8px; }
+  .abody .hours .block { padding: 2px 8px; font-size: 14px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+  .abody .block b { font-weight: 600; }
+  .fixedname {
+    position: absolute; top: 2px; right: 2px; min-height: 32px; padding: 0 8px; font-size: 12px; color: var(--muted);
+    background: none; border: 0; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .gutter { position: relative; background: var(--surface); border-left: 1px dashed var(--line); border-radius: 0 8px 8px 0; cursor: copy; }
+  .moment { border: 1px dashed var(--muted); background: var(--surface); color: var(--ink); border-radius: 6px; }
+  .gutter .moment { position: absolute; inset-inline: 4px; min-height: 44px; padding: 2px 6px; font-size: 12px; line-height: 1.25; text-align: left; overflow: hidden; }
+  .gutter small { color: var(--muted); font-size: 11px; }
+
+  /* ---------- B: the whole week in one schedule ---------- */
+  .week { display: grid; grid-template-columns: 18px repeat(7, minmax(0, 1fr)); gap: 4px 2px; margin: 8px -6px 0; }
+  .week .dayname {
+    position: sticky; top: 56px; z-index: 4; padding: 6px 0; text-align: center; font-size: 13px; font-weight: 600;
+    color: var(--muted); background: var(--bg);
+  }
+  .week .wide { grid-column: 1 / -1; padding-left: 20px; }
+  .week .tray { display: grid; align-content: start; gap: 3px; min-height: 44px; padding: 2px; background: var(--surface); border: 1px dashed var(--line); border-radius: 6px; cursor: copy; }
+  .week .tray .block { width: 100%; min-height: 40px; padding: 2px 1px; font-size: 10.5px; line-height: 1.15; letter-spacing: -.2px; }
+  .week .tray small { display: block; font-size: 9.5px; color: var(--muted); }
+  .week .hours .block { padding: 0 3px; font-size: 11px; line-height: 1.25; }
+  .week .axis { font-size: 11px; }
+  .week .axis span { right: 2px; }
+  .week .fixed { border: 0; padding: 2px 3px; text-align: left; font-size: 10px; line-height: 1.1; color: var(--muted); display: block; }
+  .week .fixed button { all: unset; cursor: pointer; display: block; width: 100%; min-height: 26px; }
+  .week .moment { position: absolute; inset-inline: 1px; height: 16px; padding: 0 2px; font-size: 10px; line-height: 13px; text-align: left; border-width: 2px 1px 1px; overflow: hidden; z-index: 1; }
+  .week .block.away { opacity: .3; }
+  .target { position: absolute; z-index: 4; inset-inline: -2px; border: 2px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--topic) 45%, var(--surface)); pointer-events: none; }
+  .tray .target { position: static; height: 40px; }
+  .bubble {
+    position: fixed; z-index: 12; top: 64px; left: 50%; transform: translateX(-50%); padding: 8px 16px; white-space: nowrap;
+    font-size: 17px; font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 999px; pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .dragging, .dragging * { cursor: grabbing !important; }
+
+  /* ---------- C: topics by day ---------- */
+  .crow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding-bottom: 10px; }
+  .crow.days { position: sticky; top: 56px; z-index: 4; margin-inline: -12px; padding: 6px 12px; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bg); }
+  .cname { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 4px 0 0; text-align: left; background: none; border: 0; }
+  .cname b { font-weight: 600; }
+  .cname::before { content: ''; width: 8px; height: 8px; background: var(--topic, transparent); border-radius: 50%; }
+  .cname.plain::before { display: none; }
+  .cell { display: grid; gap: 3px; min-height: 44px; background: var(--chip); border-radius: 7px; }
+  .cell > button { width: 100%; min-height: 44px; padding: 2px 1px; font-size: 12px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; hyphens: auto; }
+  .cell small { display: block; font-size: 11px; color: var(--muted); }
+  .cell .words { font-size: 10px; font-style: italic; letter-spacing: -.2px; }
+  .cell .plus { color: var(--muted); font-size: 16px; background: none; border: 0; }
+  .cell .busy { border: 0; border-radius: 7px; background: var(--line); }
+  .sep { margin: 8px 0 4px; border: 0; border-top: 1px solid var(--line); }
+
+  /* ---------- the sheet with the form ---------- */
+  .scrim { position: fixed; inset: 0; z-index: 10; width: 100%; padding: 0; border: 0; background: rgb(0 0 0 / 18%); cursor: default; }
+  .sheet {
+    position: fixed; z-index: 11; inset: auto 0 0; display: flex; flex-direction: column; gap: 12px; max-width: 640px;
+    max-height: 60dvh; margin: 0 auto; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--surface); border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -4px 24px rgb(0 0 0 / 18%);
+  }
+  .sheet.tall { max-height: 85dvh; }
+  .sheet > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -14px; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .sheet header h3 { flex: 1; min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
+  .sheet > :last-child { margin-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .field { display: grid; gap: 4px; }
+  .field > span, .lab { font-size: 13px; color: var(--muted); }
+  .sheet input:not([type=checkbox]), .sheet select {
+    width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; font: inherit; font-size: 16px; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+  .seg button, .chips button {
+    min-height: 44px; padding: 4px; font-size: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .seg [aria-pressed=true], .chips [aria-pressed=true] { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 4px 12px; }
+  .chips .t::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--topic); border-radius: 50%; }
+  .chips .t[aria-pressed=true]::before { background: currentColor; }
+  .step { display: grid; grid-template-columns: 64px 1fr 64px; gap: 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .facts { display: grid; gap: 2px; padding: 10px 12px; font-size: 14px; background: var(--bg); border-radius: 10px; list-style: none; }
+  .bad { font-size: 14px; color: var(--bad); }
+  .trow { display: flex; align-items: center; gap: 6px; }
+  .trow .go { flex: 1; min-width: 0; min-height: 48px; padding: 4px 10px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; line-height: 1.3; }
+  .trow small { display: block; color: var(--muted); font-size: 13px; }
+  .trow .btn { width: 44px; padding: 0; }
+  .dot::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--topic); border-radius: 50%; }
+
+  /* ---------- the bars at the bottom ---------- */
+  .save { position: fixed; z-index: 6; inset: auto 0 calc(var(--bar) + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; padding: 8px 12px; background: var(--bg); border-top: 1px solid var(--line); }
+  .toast { position: fixed; z-index: 9; left: 50%; bottom: calc(var(--bar) + 72px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); padding: 6px 8px 6px 14px; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 12px rgb(0 0 0 / 20%); }
+  .proto { position: fixed; z-index: 8; inset: auto 0 0; display: flex; gap: 4px; justify-content: center; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: #26222e; color: #fff; }
+  .proto button { min-height: 46px; padding: 0 10px; font-size: 13px; line-height: 1.15; color: #d8d3e2; background: none; border: 1px solid #575163; border-radius: 8px; flex: 1; max-width: 130px; }
+  .proto button b { display: block; font-size: 14px; }
+  .proto [aria-pressed=true] { color: #26222e; background: #ffd54a; border-color: #ffd54a; }
+  .proto .theme { flex: 0 0 62px; }
+  noscript p { padding: 24px 16px; font-size: 17px; }
+</style>
+</head>
+<body>
+<noscript><p>This preview does not run scripts, so the prototype cannot start. Open the file in a browser, such as Chrome or Safari.</p></noscript>
+<header class="appbar"><span>Search or add a task</span><span>⋯</span></header>
+<div class="tabs" aria-hidden="true"><span>Tasks</span><span>Focus</span><span class="on">Week</span><span>Templates</span></div>
+<main id="view"></main>
+<div id="over"></div>
+<nav class="proto" id="proto" aria-label="Prototype variants"></nav>
+
+<script>
+'use strict';
+
+/* ---------- invented data ---------- */
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const at = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const hm = (m) => m == null || Number.isNaN(m) ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+let minted = 0;
+const newId = () => `new-${++minted}`;
+
+function exampleWeek() {
+  const topic = (id, name, more) => ({ id, name, active: true, missed: 'RESCHEDULE', shows: 'NONE', context: '', givesWay: true, ideas: [], ...more });
+  const block = (id, topicId, day, start, min, more) => ({ id, topicId, day, start: start && at(start), min, label: '', reminder: null, links: [], ...more });
+  const moment = (id, day, start, more) => ({ id, day, start: at(start), topicId: null, max: null, free: false, during: false, ...more });
+  const fixed = (id, day, from, to, name) => ({ id, day, start: at(from), end: at(to), name });
+  return {
+    topics: [
+      topic('piano', 'Piano', { shows: 'CONTEXT', context: 'Piano', ideas: ['Scales in two keys', 'Record one piece'] }),
+      topic('running', 'Running', { ideas: ['Along the canal', 'Intervals'] }),
+      topic('spanish', 'Spanish', { missed: 'LAPSE', ideas: ['One podcast', 'Ten new words'] }),
+      topic('drawing', 'Drawing', {}),
+      topic('chores', 'Chores', { missed: 'LAPSE', shows: 'REST', givesWay: false }),
+    ],
+    blocks: [
+      block('b1', 'piano', 1, '20:00', 45), block('b2', 'piano', 4, '20:00', 45, { links: ['Can swap with Running, Sunday morning'] }),
+      block('b3', 'running', 0, '07:15', 40, { links: ['Counts for Chores too'] }),
+      block('b4', 'running', 6, null, 90, { label: 'Sunday morning', links: ['Can stand in for Running, Monday 07:15', 'Can swap with Piano, Friday 20:00'] }),
+      block('b5', 'spanish', 0, '20:00', 30), block('b6', 'spanish', 3, '18:00', 30), block('b7', 'spanish', 5, '09:00', 30),
+      block('b8', 'drawing', 2, '19:30', 60), block('b9', 'drawing', 5, null, 120, { label: 'Saturday afternoon', reminder: at('14:00') }),
+      block('b10', 'chores', 0, '18:30', 25), block('b11', 'chores', 2, null, 25, { label: 'After the market', reminder: at('14:00') }),
+      block('b12', 'chores', 3, '18:15', 25), block('b13', 'chores', 4, '18:30', 25),
+    ],
+    fixed: [
+      fixed('f1', 0, '09:00', '17:30', 'Work'), fixed('f2', 1, '09:00', '17:30', 'Work'),
+      fixed('f3', 2, '10:00', '12:30', 'Market'), fixed('f4', 4, '09:00', '17:30', 'Work'),
+    ],
+    moments: [
+      moment('m1', 2, '11:30', { topicId: 'running', max: 40, during: true }), moment('m2', 3, '20:30', { free: true }),
+      moment('m3', 5, '10:00'), moment('m4', 6, '20:30', { free: true }),
+    ],
+  };
+}
+
+/* ---------- state, in memory only ---------- */
+const VARIANTS = { A: 'Day', B: 'Week', C: 'Topics' };
+const wanted = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+let variant = VARIANTS[wanted] ? wanted : 'A';
+let theme = 'Auto';
+let week = exampleWeek();
+let saved = JSON.stringify(week);
+let day = 0;            // the day that A shows
+let sheet = null;       // { what, item, isNew, before }
+let toast = null;       // { words, undo }
+let toastTimer;
+const LIST = { block: 'blocks', moment: 'moments', fixed: 'fixed', topic: 'topics' };
+
+/* ---------- small helpers ---------- */
+const $ = (s, root = document) => root.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const topicOf = (id) => week.topics.find((t) => t.id === id);
+const colour = (id) => { const i = week.topics.findIndex((t) => t.id === id); return i < 0 ? 'var(--accent)' : `var(--t${(i % 6) + 1})`; };
+const nameOf = (id) => id ? topicOf(id)?.name || 'New topic' : 'New block';
+const long = (min) => !(min > 0) ? '…' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`;
+const dirty = () => JSON.stringify(week) !== saved;
+const isSel = (item) => sheet && sheet.item === item ? ' sel' : '';
+const timed = (b) => b.start !== null;
+const list = (what) => sheet?.isNew && sheet.what === what ? [...week[LIST[what]], sheet.item] : week[LIST[what]];
+const spokenBlock = (b) => `${nameOf(b.topicId)}, ${timed(b) ? `${DAYS[b.day]} ${hm(b.start)}` : `${DAYS[b.day]}, ${b.label || 'no words yet'}`}, ${long(b.min)}`;
+
+function clashes(b) {
+  if (!timed(b) || !(b.min > 0) || topicOf(b.topicId)?.active === false) return [];
+  return list('block').filter((o) => o !== b && timed(o) && o.day === b.day && topicOf(o.topicId)?.active !== false
+    && o.start < b.start + b.min && b.start < o.start + o.min);
+}
+
+/** Side by side when they overlap. */
+function lanes(blocks) {
+  const out = []; let group = []; let end = -1;
+  const close = () => { const n = Math.max(0, ...group.map((g) => g.lane + 1)); group.forEach((g) => (g.lanes = n)); out.push(...group); group = []; };
+  for (const b of [...blocks].sort((x, y) => x.start - y.start)) {
+    if (b.start >= end) { close(); end = -1; }
+    let lane = 0;
+    while (group.some((g) => g.lane === lane && g.b.start + g.b.min > b.start)) lane++;
+    group.push({ b, lane }); end = Math.max(end, b.start + (b.min || 15));
+  }
+  close();
+  return out;
+}
+
+/** 06:00 to midnight, or earlier when something starts before that. */
+function firstHour() {
+  const starts = [...list('block'), ...list('moment'), ...list('fixed')].filter((x) => x.start !== null).map((x) => x.start);
+  return Math.min(6, ...starts.map((s) => Math.floor(s / 60)));
+}
+
+function problems() {
+  const p = [];
+  for (const b of week.blocks) {
+    if (timed(b) && b.start + b.min > 1440) p.push(`${spokenBlock(b)}: goes past midnight.`);
+    if (!timed(b) && !b.label.trim()) p.push(`A block of ${nameOf(b.topicId)} on ${DAYS[b.day]} needs words for its moment.`);
+    if (!(b.min > 0)) p.push(`A block of ${nameOf(b.topicId)} needs a length in minutes.`);
+  }
+  for (const f of week.fixed) {
+    if (!f.name.trim()) p.push(`The fixed hours on ${DAYS[f.day]} need a name.`);
+    if (f.end <= f.start) p.push(`The fixed hours on ${DAYS[f.day]} must end after they start.`);
+  }
+  for (const t of week.topics) {
+    if (!t.name.trim()) p.push('Every topic needs a name.');
+    if (t.shows === 'CONTEXT' && !t.context.trim()) p.push(`${t.name} needs the context whose tasks it shows.`);
+  }
+  if (week.topics.filter((t) => t.shows === 'REST').length > 1) p.push('Only one topic can show all other tasks.');
+  return p;
+}
+
+/* ---------- pieces that A and B share ---------- */
+function blockStyle({ b, lane, lanes: n }, from, H, least) {
+  return `--topic:${colour(b.topicId)};top:${(b.start - from * 60) / 60 * H}px;height:${Math.max(least, (b.min || 15) / 60 * H) - 1}px;left:${lane / n * 100}%;width:${100 / n}%`;
+}
+const blockClass = (b) => `block${topicOf(b.topicId)?.active === false ? ' paused' : ''}${clashes(b).length ? ' clash' : ''}${sheet?.isNew && sheet.item === b ? ' ghost' : ''}${isSel(b)}`;
+const axis = (from, H, short) => `<div class="axis" aria-hidden="true">${Array.from({ length: 24 - from }, (_, i) => `<span style="top:${i * H}px">${short ? from + i : hm((from + i) * 60)}</span>`).join('')}</div>`;
+const openAttr = (what, item) => `data-act="open" data-what="${what}" data-id="${item.id}"`;
+
+/* ---------- variant A ---------- */
+const HA = 60;
+function VariantA() {
+  const from = firstHour(); const height = (24 - from) * HA;
+  const strip = DAYS.map((name, d) => {
+    const bar = (start, min, c) => `<i style="--c:${c};top:${(start - from * 60) / (1440 - from * 60) * 100}%;height:${min / (1440 - from * 60) * 100}%"></i>`;
+    const clash = list('block').some((b) => b.day === d && clashes(b).length);
+    return `<button data-act="day" data-day="${d}" aria-pressed="${d === day}" aria-label="${name}${clash ? ', with an overlap' : ''}"><span>${name.slice(0, 3)}${clash ? '<span class="bad"> !</span>' : ''}</span>
+      <span class="dots">${list('block').filter((b) => b.day === d && !timed(b)).map((b) => `<i style="--c:${colour(b.topicId)}"></i>`).join('')}</span><span class="mini">${list('fixed').filter((f) => f.day === d).map((f) => bar(f.start, Math.max(0, f.end - f.start), 'var(--line)')).join('')}${
+        list('block').filter((b) => b.day === d && timed(b)).map((b) => bar(b.start, b.min, clashes(b).length ? 'var(--bad)' : colour(b.topicId))).join('')}</span></button>`;
+  }).join('');
+  const days = DAYS.map((name, d) => {
+    const blocks = list('block').filter((b) => b.day === d);
+    return `<section class="aday" aria-label="${name}">
+      <div class="top"><h3>${name}</h3><div class="untimed">
+        ${blocks.filter((b) => !timed(b)).map((b) => `<button class="${blockClass(b)}" style="--topic:${colour(b.topicId)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b><br><small>${esc(b.label || 'In words…')} · ${long(b.min)}</small></button>`).join('')}
+        <button class="addwords" data-act="add" data-day="${d}">+ Block without a time</button></div></div>
+      <div class="abody">${axis(from, HA)}
+        <div class="hours" style="--h:${HA}px;height:${height}px" data-act="tap" data-day="${d}" data-from="${from}" data-hour="${HA}">
+          ${list('fixed').filter((f) => f.day === d).map((f) => `<div class="fixed${isSel(f)}" style="top:${(f.start - from * 60) / 60 * HA}px;height:${Math.max(0, f.end - f.start) / 60 * HA}px"><button class="fixedname" ${openAttr('fixed', f)}>${esc(f.name || 'Fixed hours')} ${hm(f.start)}–${hm(f.end)}</button></div>`).join('')}
+          ${lanes(blocks.filter(timed)).map((l) => {
+            const { b } = l; const tall = b.min >= 45; const clash = clashes(b);
+            return `<button class="${blockClass(b)}" style="${blockStyle(l, from, HA, 25)}" ${openAttr('block', b)}><b>${esc(nameOf(b.topicId))}</b>${tall && l.lanes === 1 ? '<br>' : ' '}<small>${hm(b.start)} · ${long(b.min)}${clash.length ? ' · overlaps' : ''}</small></button>`;
+          }).join('')}
+        </div>
+        <div class="gutter" data-act="tap" data-what="moment" data-day="${d}" data-from="${from}" data-hour="${HA}">
+          ${list('moment').filter((m) => m.day === d).map((m) => `<button class="moment${isSel(m)}" style="top:${(m.start - from * 60) / 60 * HA}px" aria-label="Allowed moment ${hm(m.start)}, ${m.topicId ? esc(nameOf(m.topicId)) : 'every topic'}" ${openAttr('moment', m)}>${hm(m.start)}<br><small>${m.topicId ? esc(nameOf(m.topicId)) : 'every topic'}</small></button>`).join('')}
+        </div>
+      </div></section>`;
+  }).join('');
+  return `<p class="note">Swipe to another day. Tap an empty hour to add a block. The right column holds the allowed moments. A dot under a day is a block without a time.</p>
+    <div class="strip">${strip}</div><div class="pager" id="pager">${days}</div>`;
+}
+
+/* ---------- variant B ---------- */
+const HB = 40;
+function VariantB() {
+  const from = firstHour(); const height = (24 - from) * HB;
+  const col = (fn) => DAYS.map((_, d) => fn(d)).join('');
+  return `<p class="note">Hold a block, then drag it to another day or hour. Tap a block to change it, or tap an empty place to add one. Shaded: fixed hours. Dashed: allowed moment.</p>
+    <div class="week" id="week" data-from="${from}">
+      <span class="dayname"></span>${col((d) => `<span class="dayname">${DAYS[d].slice(0, 3)}</span>`)}
+      <p class="note wide">Without a time</p>
+      <span></span>${col((d) => `<div class="tray" data-act="add" data-day="${d}">${list('block').filter((b) => b.day === d && !timed(b)).map((b) =>
+        `<button class="${blockClass(b)}" data-drag="${b.id}" style="--topic:${colour(b.topicId)}" aria-label="${esc(spokenBlock(b))}" ${openAttr('block', b)}>${esc(nameOf(b.topicId))}<small>${esc(b.label)}</small></button>`).join('')}</div>`)}
+      ${axis(from, HB, true)}${col((d) => `<div class="hours" style="--h:${HB}px;height:${height}px" data-act="tap" data-day="${d}" data-from="${from}" data-hour="${HB}">
+        ${list('fixed').filter((f) => f.day === d).map((f) => `<div class="fixed${isSel(f)}" style="top:${(f.start - from * 60) / 60 * HB}px;height:${Math.max(0, f.end - f.start) / 60 * HB}px"><button ${openAttr('fixed', f)} aria-label="${esc(f.name)}, ${DAYS[d]} ${hm(f.start)} to ${hm(f.end)}">${esc(f.name)}</button></div>`).join('')}
+        ${list('moment').filter((m) => m.day === d).map((m) => `<button class="moment${isSel(m)}" style="top:${(m.start - from * 60) / 60 * HB}px" aria-label="Allowed moment, ${DAYS[d]} ${hm(m.start)}" ${openAttr('moment', m)}>${hm(m.start)}</button>`).join('')}
+        ${lanes(list('block').filter((b) => b.day === d && timed(b))).map((l) => `<button class="${blockClass(l.b)}" data-drag="${l.b.id}" style="${blockStyle(l, from, HB, 18)}" aria-label="${esc(spokenBlock(l.b))}" ${openAttr('block', l.b)}>${esc(nameOf(l.b.topicId))}</button>`).join('')}
+      </div>`)}
+    </div>`;
+}
+
+/* ---------- variant C ---------- */
+function VariantC() {
+  const cell = (inner, add) => `<div class="cell">${inner || add}</div>`;
+  const plus = (label, attrs) => `<button class="plus" aria-label="${esc(label)}" ${attrs}>+</button>`;
+  const order = (a, b) => (a.start ?? 9999) - (b.start ?? 9999);
+  const rows = week.topics.map((t) => {
+    const mine = list('block').filter((b) => b.topicId === t.id);
+    const total = mine.reduce((n, b) => n + (b.min || 0), 0);
+    return `<div class="crow" style="--topic:${colour(t.id)}">
+      <button class="cname" ${openAttr('topic', t)}><b>${esc(t.name || 'New topic')}</b><span class="note">${mine.length ? `${mine.length} × · ${long(total)}` : 'no blocks'}${t.active ? '' : ' · paused'}</span></button>
+      ${DAYS.map((name, d) => cell(mine.filter((b) => b.day === d).sort(order).map((b) =>
+        `<button class="${blockClass(b)}${timed(b) ? '' : ' words'}" aria-label="${esc(spokenBlock(b))}" ${openAttr('block', b)}>${timed(b) ? hm(b.start) : esc(b.label || '…')}<small>${b.min > 0 ? `${b.min}m` : '…'}${clashes(b).length ? '<b class="bad"> !</b>' : ''}</small></button>`).join(''),
+        plus(`Add ${t.name} on ${name}`, `data-act="add" data-day="${d}" data-topic="${t.id}"`))).join('')}</div>`;
+  }).join('');
+  return `<p class="note">Tap a cell to add or change a block. Tap a topic for its settings. A red ! means an overlap.</p>
+    <div class="crow days" aria-hidden="true">${DAYS.map((d) => `<span>${d.slice(0, 3)}</span>`).join('')}</div>
+    ${rows}<hr class="sep">
+    <div class="crow"><div class="cname plain"><b>Fixed hours</b></div>${DAYS.map((name, d) => cell(list('fixed').filter((f) => f.day === d).sort(order).map((f) =>
+      `<button class="busy${isSel(f)}" aria-label="${esc(f.name)}, ${name} ${hm(f.start)} to ${hm(f.end)}" ${openAttr('fixed', f)}>${hm(f.start)}<br>${hm(f.end)}<small>${esc(f.name)}</small></button>`).join(''),
+      plus(`Add fixed hours on ${name}`, `data-act="add" data-what="fixed" data-day="${d}"`))).join('')}</div>
+    <div class="crow"><div class="cname plain"><b>Allowed moments</b></div>${DAYS.map((name, d) => cell(list('moment').filter((m) => m.day === d).sort(order).map((m) =>
+      `<button class="moment${isSel(m)}" aria-label="Allowed moment, ${name} ${hm(m.start)}" ${openAttr('moment', m)}>${hm(m.start)}<small>${m.topicId ? esc(nameOf(m.topicId)) : 'all'}</small></button>`).join(''),
+      plus(`Add an allowed moment on ${name}`, `data-act="add" data-what="moment" data-day="${d}"`))).join('')}</div>`;
+}
+
+/* ---------- the sheet ---------- */
+const pressed = (on) => `aria-pressed="${!!on}"`;
+const dayPicker = (item) => `<div class="field"><span>Day</span><div class="seg">${DAYS.map((n, d) => `<button data-act="set" data-k="day" data-v="${d}" ${pressed(item.day === d)} aria-label="${n}">${n.slice(0, 2)}</button>`).join('')}</div></div>`;
+const timeField = (item, k, label) => `<div class="field"><span>${label}</span><div class="step"><button class="btn" data-act="nudge" data-k="${k}" data-by="-15" aria-label="15 minutes earlier">−15</button><input type="time" aria-label="${label}" data-k="${k}" data-type="time" value="${hm(item[k])}"><button class="btn" data-act="nudge" data-k="${k}" data-by="15" aria-label="15 minutes later">+15</button></div></div>`;
+const check = (item, k, label) => `<label class="check"><input type="checkbox" data-k="${k}" ${item[k] ? 'checked' : ''}><span>${label}</span></label>`;
+const text = (item, k, label, hint = '') => `<label class="field"><span>${label}</span><input type="text" data-k="${k}" placeholder="${hint}" value="${esc(item[k])}"></label>`;
+const select = (item, k, label, options) => `<label class="field"><span>${label}</span><select data-k="${k}">${options.map(([v, l]) => `<option value="${esc(v)}" ${String(item[k] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+
+function blockForm(b) {
+  const t = topicOf(b.topicId);
+  const sizes = [15, 25, 30, 45, 60, 90];
+  const thatDay = [
+    ...list('fixed').filter((f) => f.day === b.day).map((f) => [f.start, `${hm(f.start)}–${hm(f.end)} ${f.name}`]),
+    ...list('block').filter((o) => o !== b && o.day === b.day).map((o) => [o.start ?? 9999, timed(o) ? `${hm(o.start)}–${hm(o.start + o.min)} ${nameOf(o.topicId)}` : `${nameOf(o.topicId)}: ${o.label}`]),
+  ].sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  return `${sheet.isNew && !sheet.fixedTopic ? `<div class="field"><span>Topic</span><div class="chips">${week.topics.map((x) => `<button class="t" style="--topic:${colour(x.id)}" data-act="topic" data-v="${x.id}" ${pressed(x.id === b.topicId)}>${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+    <p class="bad" id="clash"></p>
+    ${dayPicker(b)}
+    <div class="seg"><button data-act="kind" data-v="time" ${pressed(timed(b))}>At a time</button><button data-act="kind" data-v="words" ${pressed(!timed(b))}>In words</button></div>
+    ${timed(b) ? timeField(b, 'start', 'Time') : `<div class="two">${text(b, 'label', 'Words', `${DAYS[b.day]} afternoon`)}<label class="field"><span>Reminder (optional)</span><input type="time" data-k="reminder" data-type="time" value="${hm(b.reminder)}"></label></div>`}
+    <div class="field"><span>Minutes</span><div class="seg" style="grid-auto-columns:auto">${sizes.map((n) => `<button data-act="set" data-k="min" data-v="${n}" ${pressed(b.min === n)}>${n}</button>`).join('')}<input style="width:62px" type="number" min="1" inputmode="numeric" aria-label="Minutes" data-k="min" data-type="number" value="${b.min || ''}"></div></div>
+    ${variant === 'C' ? `<div><p class="lab">${DAYS[b.day]} so far</p><ul class="facts">${thatDay.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing yet</li>'}</ul></div>` : ''}
+    ${!sheet.isNew && (b.links.length || t?.ideas.length) ? `<div><p class="lab">Links and ideas (read-only here)</p><ul class="facts">${b.links.map((l) => `<li>${esc(l)}</li>`).join('')}${t?.ideas.length ? `<li>Ideas: ${esc(t.ideas.join(', '))}</li>` : ''}</ul></div>` : ''}
+    ${sheet.isNew ? '' : `<div class="chips">${variant === 'C' ? '<button class="btn" data-act="another">Add another here</button>' : ''}<button class="btn remove" data-act="remove">Remove block</button></div>`}`;
+}
+
+function sheetHtml() {
+  if (!sheet) return '';
+  const { what, item, isNew } = sheet;
+  let title; let body; let tall = '';
+  const done = `<button class="btn primary" data-act="${isNew ? 'create' : 'close'}">${isNew ? 'Add' : 'Done'}</button>`;
+  let action = done;
+  if (what === 'block') { title = isNew ? (item.topicId ? `New ${esc(nameOf(item.topicId))} block` : 'New block') : `<span class="dot" style="--topic:${colour(item.topicId)}">${esc(nameOf(item.topicId))}</span>`; body = blockForm(item); if (isNew && !item.topicId) action = done.replace('data-act', 'disabled data-act'); }
+  if (what === 'moment') {
+    title = isNew ? 'New allowed moment' : 'Allowed moment';
+    body = `${dayPicker(item)}${timeField(item, 'start', 'Time')}<div class="two">${select(item, 'topicId', 'For', [['', 'Every topic'], ...week.topics.map((t) => [t.id, t.name])])}<label class="field"><span>Longest block (min)</span><input type="number" min="1" inputmode="numeric" placeholder="any" data-k="max" data-type="number" value="${item.max ?? ''}"></label></div>
+      ${check(item, 'free', 'Costs free time')}${check(item, 'during', 'May lie during fixed hours')}`;
+  }
+  if (what === 'fixed') { title = isNew ? 'New fixed hours' : 'Fixed hours'; body = `${text(item, 'name', 'Name', 'Work')}${dayPicker(item)}${timeField(item, 'start', 'From')}${timeField(item, 'end', 'To')}`; }
+  if ((what === 'moment' || what === 'fixed') && !isNew) body += `<div><button class="btn remove" data-act="remove">Remove</button></div>`;
+  if (isNew && !sheet.fixedTopic && what !== 'topic') body = `<div class="seg">${[['block', 'Block'], ['moment', 'Allowed moment'], ['fixed', 'Fixed hours']].map(([v, l]) => `<button data-act="what" data-v="${v}" ${pressed(v === what)}>${l}</button>`).join('')}</div>${body}`;
+  if (what === 'topics') {
+    tall = ' tall'; title = 'Topics';
+    body = `<p class="note">The most important one comes first.</p>${week.topics.map((t, i) => `<div class="trow"><button class="go" ${openAttr('topic', t)}><span class="dot" style="--topic:${colour(t.id)}">${esc(t.name || 'New topic')}</span><small>${week.blocks.filter((b) => b.topicId === t.id).length} blocks${t.active ? '' : ' · paused'}</small></button>
+      <button class="btn" data-act="rank" data-i="${i}" data-by="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(t.name)} up">↑</button><button class="btn" data-act="rank" data-i="${i}" data-by="1" ${i < week.topics.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(t.name)} down">↓</button></div>`).join('')}
+      <div><button class="btn" data-act="newtopic">Add a topic</button></div>`;
+  }
+  if (what === 'topic') {
+    tall = ' tall'; title = esc(item.name || 'New topic');
+    body = `${text(item, 'name', 'Name')}${check(item, 'active', 'Active. A paused topic gets no new blocks.')}
+      ${select(item, 'missed', 'A missed block', [['RESCHEDULE', 'May move to a free moment'], ['LAPSE', 'Lapses']])}
+      ${select(item, 'shows', 'Its blocks show', [['NONE', 'No tasks'], ['CONTEXT', 'The tasks of one context'], ['REST', 'All other tasks']])}
+      ${item.shows === 'CONTEXT' ? text(item, 'context', 'Context') : ''}${check(item, 'givesWay', 'Gives way to tasks that are due today')}
+      <label class="field"><span>Ideas, with commas between them</span><input type="text" data-k="ideas" data-type="list" value="${esc(item.ideas.join(', '))}"></label>
+      <div><button class="btn remove" data-act="remove">Remove topic and its blocks</button></div>`;
+  }
+  if (what === 'save') {
+    tall = ' tall'; title = 'Save the base week?'; const bad = problems();
+    const clash = week.blocks.flatMap((b) => clashes(b).filter((o) => week.blocks.indexOf(o) > week.blocks.indexOf(b)).map((o) => `${DAYS[b.day]}: ${nameOf(b.topicId)} (${hm(b.start)}) and ${nameOf(o.topicId)} (${hm(o.start)}) overlap.`));
+    body = `<ul class="facts">${differences().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${clash.map((x) => `<p class="note">${esc(x)} You can still save this.</p>`).join('')}${bad.map((x) => `<p class="bad">${esc(x)}</p>`).join('')}<p class="note">This is a prototype. Nothing is really saved.</p>`;
+    action = `<button class="btn" data-act="close">Back</button><button class="btn primary" data-act="saved" ${bad.length ? 'disabled' : ''}>Save</button>`;
+  }
+  return `<button class="scrim" data-act="close" aria-label="Close"></button><div class="sheet${tall}" role="dialog" aria-modal="true" aria-label="Edit"><header><h3>${title}</h3>${isNew ? '<button class="btn" data-act="close">Cancel</button>' : ''}${action}</header>${body}</div>`;
+}
+
+function differences() {
+  const old = JSON.parse(saved); const out = [];
+  const say = { block: spokenBlock, moment: (m) => `Allowed moment ${DAYS[m.day]} ${hm(m.start)}`, fixed: (f) => `${f.name} ${DAYS[f.day]} ${hm(f.start)}–${hm(f.end)}`, topic: (t) => `Topic ${t.name}` };
+  for (const what of Object.keys(LIST)) {
+    const was = new Map(old[LIST[what]].map((x) => [x.id, x]));
+    for (const x of week[LIST[what]]) {
+      const o = was.get(x.id);
+      if (!o) out.push(`Added: ${say[what](x)}`);
+      else if (JSON.stringify(o) !== JSON.stringify(x)) out.push(`Changed: ${say[what](x)}`);
+      was.delete(x.id);
+    }
+    // A topic may be gone by now, so its blocks are counted and not named.
+    if (was.size) out.push(`Removed: ${was.size} ${what === 'fixed' ? 'fixed hours' : `${what}${was.size > 1 ? 's' : ''}`}`);
+  }
+  if (old.topics.map((t) => t.id).join() !== week.topics.map((t) => t.id).join() && !out.some((x) => /topic/i.test(x))) out.push('Changed: the order of the topics');
+  return out;
+}
+
+/* ---------- drawing ---------- */
+function drawView() {
+  $('#view').innerHTML = `<div class="head"><h2>Base week</h2><button class="btn" data-act="topics">Topics</button></div>${{ A: VariantA, B: VariantB, C: VariantC }[variant]()}`;
+  if (variant === 'A') {
+    const pager = $('#pager');
+    pager.scrollLeft = pagePos(pager, day);
+    pager.addEventListener('scroll', () => {
+      if (!pager.isConnected) return;
+      const now = Math.max(0, Math.min(6, Math.round(pager.scrollLeft / pagePos(pager, 1))));
+      if (now !== day) { day = now; document.querySelectorAll('.strip button').forEach((b, i) => b.setAttribute('aria-pressed', i === day)); }
+    }, { passive: true });
+  }
+}
+const pagePos = (pager, d) => d * (pager.children[0].offsetWidth + 12);
+
+function drawOver(keepScroll) {
+  const scroll = keepScroll ? $('.sheet')?.scrollTop ?? 0 : 0;
+  $('#over').innerHTML = `${dirty() && !sheet ? '<div class="save"><button class="btn primary" data-act="save">Save…</button><button class="btn" data-act="discard">Discard changes</button></div>' : ''}
+    ${toast && !sheet ? `<div class="toast" role="status"><span>${esc(toast.words)}</span>${toast.undo ? '<button class="btn" data-act="undo">Undo</button>' : ''}</div>` : ''}${sheetHtml()}`;
+  const box = $('.sheet');
+  document.body.style.paddingBottom = box ? `${box.offsetHeight + 40}px` : '';
+  if (box) box.scrollTop = scroll;
+  drawClash();
+}
+function drawClash() {
+  const p = $('#clash');
+  if (!p) return;
+  const b = sheet.item;
+  const words = clashes(b).map((o) => `Overlaps ${nameOf(o.topicId)}, ${hm(o.start)}–${hm(o.start + o.min)}.`);
+  if (timed(b) && b.start + b.min > 1440) words.push('This block goes past midnight.');
+  p.textContent = words.join(' '); p.hidden = !words.length;
+}
+function drawProto() {
+  $('#proto').innerHTML = `${Object.entries(VARIANTS).map(([k, n]) => `<button data-act="variant" data-v="${k}" ${pressed(k === variant)}><b>${k}</b>${n}</button>`).join('')}<button class="theme" data-act="theme" aria-label="Colours: ${theme}"><b>◐</b>${theme}</button>`;
+}
+function draw(keepScroll) { drawView(); drawOver(keepScroll); reveal(); }
+
+/** The item that is being edited stays in sight above the sheet. */
+function reveal() {
+  const el = $('#view .sel'); const box = $('.sheet');
+  if (!el || !box) return;
+  const top = variant === 'A' ? 160 : 100; const bottom = innerHeight - box.offsetHeight - 14; const r = el.getBoundingClientRect();
+  if (r.top < top || r.height > bottom - top) scrollBy(0, r.top - top); else if (r.bottom > bottom) scrollBy(0, r.bottom - bottom);
+}
+
+function say(words, undo) {
+  toast = { words, undo }; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast = null; if (!sheet) drawOver(); }, 7000);
+}
+
+/* ---------- acts ---------- */
+const usual = (topicId, k) => {
+  const all = week.blocks.filter((b) => b.topicId === topicId && b[k] !== null).map((b) => b[k]);
+  return all.sort((a, b) => all.filter((x) => x === b).length - all.filter((x) => x === a).length)[0];
+};
+function fresh(what, d, start) {
+  if (what === 'moment') return { id: newId(), day: d, start: start ?? 1200, topicId: null, max: null, free: false, during: false };
+  if (what === 'fixed') return { id: newId(), day: d, start: start ?? 540, end: Math.min(1425, (start ?? 540) + 120), name: '' };
+  return { id: newId(), topicId: null, day: d, start: start ?? null, min: 30, label: '', reminder: null, links: [] };
+}
+function openNew(what, item, fixedTopic) { sheet = { what, item, isNew: true, fixedTopic, before: JSON.stringify(week) }; draw(); }
+function closeSheet() {
+  const { before, what } = sheet; sheet = null;
+  if (what !== 'save' && before !== JSON.stringify(week)) say('Changed.', before);
+  draw();
+}
+
+const acts = {
+  variant(v) { variant = v; sheet = null; scrollTo(0, 0); try { const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); } catch { /* not on every phone, for a file */ } drawProto(); draw(); },
+  theme() { theme = { Auto: 'Light', Light: 'Dark', Dark: 'Auto' }[theme]; document.documentElement.style.colorScheme = theme === 'Auto' ? '' : theme.toLowerCase(); drawProto(); },
+  day(_, el) { const p = $('#pager'); p.scrollTo({ left: pagePos(p, +el.dataset.day), behavior: 'smooth' }); },
+  open(_, el) { const { what, id } = el.dataset; sheet = { what, item: week[LIST[what]].find((x) => x.id === id), before: sheet?.before ?? JSON.stringify(week) }; if (sheet.item) draw(); else sheet = null; },
+  topics() { sheet = { what: 'topics', before: JSON.stringify(week) }; draw(); },
+  tap(_, el, e) {
+    const { from, hour, what } = el.dataset;
+    const m = (e.clientY - el.getBoundingClientRect().top) / hour * 60 + from * 60;
+    openNew(what || 'block', fresh(what || 'block', +el.dataset.day, Math.min(1410, Math.max(0, Math.floor(m / 30) * 30))));
+  },
+  add(_, el) {
+    const what = el.dataset.what || 'block'; const item = fresh(what, +el.dataset.day); const t = el.dataset.topic;
+    if (t) Object.assign(item, { topicId: t, start: usual(t, 'start') ?? 1200, min: usual(t, 'min') ?? 30 });
+    openNew(what, item, !!(t || el.dataset.what));
+  },
+  another() { const { topicId, day: d, min } = sheet.item; openNew('block', { ...fresh('block', d, 1200), topicId, min }, true); },
+  what(v) { const { day: d, start } = sheet.item; sheet.what = v; sheet.item = fresh(v, d, start); draw(); },
+  topic(v) { const b = sheet.item; b.topicId = v; if (!sheet.sized) b.min = usual(v, 'min') ?? 30; draw(true); },
+  kind(v) { const b = sheet.item; b.start = v === 'time' ? usual(b.topicId, 'start') ?? 1200 : null; if (v === 'time') { b.label = ''; b.reminder = null; } else b.label ||= `${DAYS[b.day]} afternoon`; draw(true); },
+  set(v, el) { sheet.item[el.dataset.k] = +v; if (el.dataset.k === 'min') sheet.sized = true; else day = +v; draw(true); },
+  nudge(_, el) { const { k, by } = el.dataset; const i = sheet.item; i[k] = Math.max(0, Math.min(1440 - (k === 'start' && i.min > 0 ? i.min : 15), (i[k] ?? 0) + +by)); draw(true); },
+  create() { const { what, item, before } = sheet; week[LIST[what]].push(item); sheet = null; say(what === 'block' ? `${nameOf(item.topicId)} added.` : 'Added.', before); draw(); },
+  close: closeSheet,
+  remove() {
+    const { what, item, before } = sheet;
+    week[LIST[what]] = week[LIST[what]].filter((x) => x !== item);
+    if (what === 'topic') { week.blocks = week.blocks.filter((b) => b.topicId !== item.id); week.moments = week.moments.filter((m) => m.topicId !== item.id); }
+    sheet = null; say('Removed.', before); draw();
+  },
+  rank(_, el) { const i = +el.dataset.i; const j = i + +el.dataset.by; [week.topics[i], week.topics[j]] = [week.topics[j], week.topics[i]]; draw(true); },
+  newtopic() { const { before } = sheet; const item = { id: newId(), name: '', active: true, missed: 'RESCHEDULE', shows: 'NONE', context: '', givesWay: false, ideas: [] }; week.topics.push(item); sheet = { what: 'topic', item, before }; draw(); },
+  save() { sheet = { what: 'save' }; draw(); },
+  saved() { saved = JSON.stringify(week); sheet = null; say('Saved, in this prototype only.'); draw(); },
+  discard() { const before = JSON.stringify(week); week = JSON.parse(saved); say('Changes discarded.', before); draw(); },
+  undo() { week = JSON.parse(toast.undo); toast = null; draw(); },
+};
+
+let swallowClick = false;
+document.addEventListener('click', (e) => {
+  if (swallowClick) { swallowClick = false; return; }
+  const el = e.target.closest('[data-act]');
+  if (el && !el.disabled) acts[el.dataset.act](el.dataset.v, el, e);
+});
+
+/** Typing changes the week behind the sheet, and leaves the sheet itself alone. */
+document.addEventListener('input', (e) => {
+  const el = e.target; const k = el.dataset.k;
+  if (!k || !sheet) return;
+  const { item } = sheet; const { type } = el.dataset;
+  if (el.type === 'checkbox') item[k] = el.checked;
+  else if (type === 'time') { if (!el.value && k !== 'reminder') return; item[k] = el.value ? at(el.value) : null; }
+  else if (type === 'number') { item[k] = el.value ? Math.max(0, Math.round(+el.value)) : k === 'max' ? null : 0; if (k === 'min') sheet.sized = true; }
+  else if (type === 'list') item[k] = el.value.split(',').map((x) => x.trim()).filter(Boolean);
+  else item[k] = k === 'topicId' ? el.value || null : el.value;
+  if (k === 'shows') { item.context = ''; draw(true); return; }
+  drawView(); drawClash(); reveal();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && drag?.on) { endDrag(false); return; }
+  if (e.key === 'Escape' && sheet) { closeSheet(); return; }
+  if (sheet || e.target.matches('input, select, textarea')) return;
+  const keys = Object.keys(VARIANTS); const by = { ArrowLeft: 2, ArrowRight: 1 }[e.key];
+  if (by) acts.variant(keys[(keys.indexOf(variant) + by) % 3]);
+});
+
+/* ---------- dragging in B ----------
+   Touch: hold a quarter of a second, then drag. Moving before that scrolls the page, as usual.
+   Mouse: drag at once. */
+let drag = null;
+function armDrag(el, x, y) { const b = week.blocks.find((q) => q.id === el.dataset.drag); return { el, b, x, y, x0: x, y0: y, on: false, grab: y - el.getBoundingClientRect().top }; }
+function startDrag() {
+  drag.on = true; drag.el.classList.add('away'); document.body.classList.add('dragging');
+  navigator.vibrate?.(12);
+  drag.target = document.createElement('div'); drag.target.className = 'target'; drag.target.style.setProperty('--topic', colour(drag.b.topicId));
+  drag.bubble = document.createElement('div'); drag.bubble.className = 'bubble'; document.body.append(drag.bubble);
+  const loop = () => {
+    if (!drag?.on) return;
+    const edge = 90; const low = innerHeight - 58 - edge;
+    if (drag.y < 100 + edge / 2) scrollBy(0, -7); else if (drag.y > low) scrollBy(0, 7);
+    placeDrag(); requestAnimationFrame(loop);
+  };
+  loop();
+}
+function placeDrag() {
+  const cols = [...document.querySelectorAll('#week .hours')]; const trays = [...document.querySelectorAll('#week .tray')];
+  const first = cols[0].getBoundingClientRect(); const step = (cols[6].getBoundingClientRect().left - first.left) / 6;
+  const d = Math.max(0, Math.min(6, Math.floor((drag.x - first.left) / step))); const { b } = drag;
+  const from = +$('#week').dataset.from * 60;
+  if (drag.y < first.top - 4) {
+    drag.to = { day: d, start: null }; drag.target.style.cssText = `--topic:${colour(b.topicId)}`; trays[d].append(drag.target);
+    drag.bubble.textContent = `${DAYS[d].slice(0, 3)}, no time`;
+  } else {
+    const raw = (drag.y - drag.grab - first.top) / HB * 60 + from;
+    const start = Math.max(from, Math.min(1440 - Math.ceil(b.min / 15) * 15, Math.round(raw / 15) * 15));
+    drag.to = { day: d, start };
+    drag.target.style.cssText = `--topic:${colour(b.topicId)};top:${(start - from) / 60 * HB}px;height:${Math.max(18, b.min / 60 * HB)}px`;
+    cols[d].append(drag.target);
+    drag.bubble.textContent = `${DAYS[d].slice(0, 3)} ${hm(start)}`;
+  }
+}
+function endDrag(drop) {
+  const d = drag; drag = null; if (!d) return;
+  clearTimeout(d.timer);
+  if (!d.on) return;
+  document.body.classList.remove('dragging'); d.bubble.remove(); d.target.remove(); d.el.classList.remove('away');
+  const { b, to } = d;
+  if (!drop || !to || (to.day === b.day && to.start === b.start)) return;
+  const before = JSON.stringify(week);
+  b.label = to.start !== null ? '' : timed(b) ? `${DAYS[to.day]}, any time` : b.label.replaceAll(DAYS[b.day], DAYS[to.day]);
+  if (to.start !== null) b.reminder = null;
+  b.day = to.day; b.start = to.start;
+  say(`${nameOf(b.topicId)}: ${DAYS[b.day]}${timed(b) ? ` ${hm(b.start)}` : ', no time'}.`, before); draw();
+}
+const view = $('#view');
+view.addEventListener('touchstart', (e) => {
+  const el = e.target.closest('[data-drag]');
+  if (e.touches.length > 1) { endDrag(false); return; }
+  if (!el) return;
+  const t = e.touches[0]; drag = armDrag(el, t.clientX, t.clientY); drag.touch = true; drag.timer = setTimeout(startDrag, 250);
+}, { passive: true });
+view.addEventListener('touchmove', (e) => {
+  if (!drag) return;
+  const t = e.touches[0];
+  if (drag.on) { e.preventDefault(); drag.x = t.clientX; drag.y = t.clientY; } else if (Math.hypot(t.clientX - drag.x0, t.clientY - drag.y0) > 8) endDrag(false);
+}, { passive: false });
+view.addEventListener('touchend', (e) => { if (drag?.on) e.preventDefault(); endDrag(true); });
+view.addEventListener('touchcancel', () => endDrag(false));
+view.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
+view.addEventListener('mousedown', (e) => { const el = e.target.closest('[data-drag]'); if (el && e.button === 0) drag = armDrag(el, e.clientX, e.clientY); });
+document.addEventListener('mousemove', (e) => {
+  if (!drag || drag.touch) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.on && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) startDrag();
+});
+document.addEventListener('mouseup', () => { if (!drag || drag.touch) return; if (drag.on) { swallowClick = true; setTimeout(() => (swallowClick = false)); } endDrag(true); });
+addEventListener('resize', () => { const p = $('#pager'); if (p) p.scrollLeft = pagePos(p, day); });
+
+drawProto();
+draw();
+</script>
+</body>
+</html>
