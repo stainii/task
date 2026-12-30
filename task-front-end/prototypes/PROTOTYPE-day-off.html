@@ -1,0 +1,199 @@
+<!doctype html>
+<!--
+  THROWAWAY PROTOTYPE: issue #129.
+  "Where do you turn a day off, and is there a control on Focus as well?"
+  Three variants, switchable via ?variant=A|B|C and the bar at the bottom:
+    A  a "Days off" screen   14 days with a switch, behind a link on Week. Focus only shows the result.
+    B  on Week               Week can go to next week. Tap a day above the grid, then its switch.
+    C  on Focus              the day buttons cover two weeks. The day you look at has the button.
+  Focus and Week both work in every variant, so you see what a day off does there.
+  One self-contained file, so it can be sent to a phone. All data is invented. State lives in memory.
+  Chosen by the owner: C. Not shown here: a block that is moved to a day that is already off stays visible.
+  Do not copy this code into the app. DELETE ME once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PROTOTYPE: turn a day off</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: light-dark(#1c1b1f, #e6e1e5); --muted: light-dark(#5f6368, #a8a2ab);
+    --line: light-dark(#e3e3e6, #3a3840); --surface: light-dark(#fff, #1e1c22);
+    --bg: light-dark(#f6f6f8, #141317); --chip: light-dark(#eceef7, #2b2934);
+    --accent: light-dark(#3f51b5, #aab4ff); --good: light-dark(#2e7d32, #8bd18e);
+    --t0: light-dark(#2e7d32, #8bd18e); --t1: light-dark(#d9480f, #ff9d6b); --t2: light-dark(#3f51b5, #aab4ff);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, sans-serif;
+    padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h2, h3, p, ul { margin: 0; padding: 0; list-style: none; }
+  h2 { font-size: 20px; } h3 { font-size: 15px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tabs { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .tabs button { min-height: 48px; padding: 0 12px; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; }
+  .tabs [aria-current] { color: var(--accent); border-color: var(--accent); }
+  main { max-width: 640px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+  .head { display: flex; align-items: center; gap: 8px; } .head h2 { flex: 1; }
+  .btn { min-height: 44px; padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .link { min-height: 44px; padding: 0; text-align: left; font-weight: 600; color: var(--accent); background: none; border: 0; justify-self: start; }
+
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 24px) / 7); gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .days button { display: grid; justify-items: center; min-height: 52px; padding: 5px 0; font-size: 13px; line-height: 1.3; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .days button:nth-child(7n+1) { scroll-snap-align: start; }
+  .days .today { font-weight: 700; }
+  .days .off, .grid .off { color: var(--muted); background: var(--hatch); --hatch: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 8px); }
+  .days [aria-pressed=true] { border: 2px solid var(--accent); }
+
+  .counts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .counts li { padding: 3px 10px; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 6px; }
+  .line { display: grid; gap: 8px; }
+  .fixed { padding: 6px 12px; font-size: 13px; color: var(--muted); background: var(--chip); border-radius: 8px; }
+  .block { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 10px; }
+  .block div { flex: 1; } .done { color: var(--good); font-weight: 600; }
+  .offcard { display: grid; gap: 4px; justify-items: start; padding: 18px 16px; background: var(--surface); border: 1px dashed var(--muted); border-radius: 12px; }
+
+  .grid { display: grid; grid-template-columns: 74px repeat(7, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .grid > * { min-width: 0; min-height: 48px; display: grid; place-items: center; align-content: center; padding: 1px; font-size: 12px; text-align: center; border: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: none; }
+  .grid > :nth-child(-n+8) { border-top: 0; } .grid > :nth-child(8n+1) { border-left: 0; }
+  .grid .name { justify-items: start; padding-left: 8px; text-align: left; font-weight: 600; color: var(--c); }
+  .grid .name small { font-weight: 400; color: var(--muted); }
+  .grid .today { font-weight: 700; color: var(--accent); }
+  .grid button { cursor: pointer; } .grid button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+  .grid .chip { padding: 2px 1px; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; border: 1px solid var(--c); border-radius: 5px; background: var(--surface); }
+  .grid .chip.missed { border-style: dashed; color: var(--muted); }
+
+  .list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  .switchrow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px; cursor: pointer; }
+  .list .switchrow + .switchrow { border-top: 1px solid var(--line); }
+  .switchrow > span { flex: 1; } .switchrow small { display: block; color: var(--muted); font-size: 13px; }
+  .switchrow input { appearance: none; flex: none; width: 48px; height: 28px; margin: 0; background: var(--muted); border-radius: 99px; position: relative; cursor: pointer; }
+  .switchrow input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: var(--surface); border-radius: 50%; transition: left .15s; }
+  .switchrow input:checked { background: var(--accent); } .switchrow input:checked::before { left: 23px; }
+
+  .proto { position: fixed; z-index: 9; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 420px); padding: 4px; color: #fff; background: #111; border: 1px solid #666; border-radius: 16px; box-shadow: 0 4px 16px #0006; }
+  .proto div { display: flex; align-items: center; } .proto b { flex: 1; text-align: center; font-size: 14px; }
+  .proto button { width: 48px; height: 44px; font-size: 22px; color: #fff; background: none; border: 0; }
+  .proto p { padding: 0 8px 4px; font-size: 12px; text-align: center; color: #ccc; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"></main>
+<div class="proto"><div><button id="prev" aria-label="Previous variant">‹</button><b id="label"></b><button id="next" aria-label="Next variant">›</button></div><p id="state"></p></div>
+<script>
+const NAMES = { A: 'A: a "Days off" screen', B: 'B: on Week', C: 'C: on Focus' };
+const DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const TODAY = 2, FIRST = 12; // Wednesday 14 January; day 0 is Monday 12
+const TOPICS = ['Piano', 'Running', 'Chores'];
+// weekday, topic, time or label, minutes
+const BASE = [[0, 1, '07:15', 40], [0, 2, '18:30', 25], [1, 0, '20:00', 45], [2, 2, 'After the market', 25], [2, 0, '20:00', 45],
+  [3, 1, '19:00', 40], [4, 2, '18:30', 25], [4, 0, '20:00', 45], [6, 1, 'Morning', 90]];
+const FIXED = { 0: '09:00–17:30 Work', 1: '09:00–17:30 Work', 2: '10:00–12:30 Market', 4: '09:00–17:30 Work' };
+const DONE = new Set(['0-1', '1-0']); // Monday run and Tuesday piano. Monday chores was missed.
+
+const off = new Set();
+let variant = new URLSearchParams(location.search).get('variant');
+if (!NAMES[variant]) variant = 'A';
+let tab = 'Focus', picked = TODAY, week = 0;
+
+const done = (b) => DONE.has(b.day + '-' + b.topic);
+const all = [0, 7].flatMap((w) => BASE.map(([d, topic, at, minutes]) => ({ day: d + w, topic, at, minutes })));
+const blocks = (day) => all.filter((b) => b.day === day && (!off.has(day) || done(b)));
+const weekBlocks = (w) => all.filter((b) => Math.floor(b.day / 7) === w && blocks(b.day).includes(b));
+const title = (d) => `${DAY[d % 7]} ${FIRST + d} January`;
+const short = (d) => `${DAY[d % 7].slice(0, 3)} ${FIRST + d}`;
+const when = (d) => d === TODAY ? 'Today' : blocks(d).length === 1 ? '1 block' : `${blocks(d).length} blocks`;
+
+const row = (d) => `<label class="switchrow"><span>${title(d)}<small>${off.has(d) ? 'Day off' : when(d)}</small></span>
+  <input type="checkbox" role="switch" data-off="${d}" aria-label="Day off: ${title(d)}" ${off.has(d) ? 'checked' : ''}></label>`;
+
+function focus() {
+  const days = variant === 'C' ? 14 : 7;
+  if (picked >= days) picked = TODAY;
+  const isOff = off.has(picked), list = blocks(picked);
+  const w = Math.floor(picked / 7);
+  const strip = Array.from({ length: days }, (_, d) => `<button data-pick="${d}" aria-pressed="${d === picked}"
+    class="${d === TODAY ? 'today' : ''} ${off.has(d) ? 'off' : ''}"><span>${DAY[d % 7].slice(0, 3)}</span><span>${off.has(d) ? 'off' : FIRST + d}</span></button>`).join('');
+  const counts = TOPICS.map((t, i) => {
+    const own = weekBlocks(w).filter((b) => b.topic === i);
+    return own.length ? `<li style="--c:var(--t${i})">${t} ${own.filter(done).length} of ${own.length}</li>` : '';
+  }).join('');
+  const control = variant === 'C'
+    ? `<button class="btn" data-toggle="${picked}">${isOff ? 'Turn day on' : 'Turn day off'}</button>` : '';
+  const elsewhere = { A: '<button class="link" data-go="Off">Change days off</button>', B: '<button class="link" data-go="Week">Change on Week</button>', C: '' }[variant];
+  return `<div class="days" role="group" aria-label="Days">${strip}</div>${variant === 'C' ? '<p class="muted">Swipe the days for next week.</p>' : ''}<ul class="counts">${counts}</ul>
+    <div class="head"><h2>${title(picked)}</h2>${control}</div>
+    ${isOff ? `<div class="offcard"><h3>Day off</h3><p class="muted">No blocks, no pushes, nothing is missed.</p>${elsewhere}</div>` : ''}
+    <ul class="line">${!isOff && FIXED[picked % 7] ? `<li class="fixed">${FIXED[picked % 7]}</li>` : ''}
+    ${list.map((b) => `<li class="block" style="--c:var(--t${b.topic})"><div><h3>${TOPICS[b.topic]}</h3><p class="muted">${b.at} · ${b.minutes} min${!done(b) && b.day < TODAY ? ' · missed' : ''}</p></div>
+      ${done(b) ? '<span class="done">✓ Done</span>' : ''}</li>`).join('')}</ul>
+    ${!isOff && !list.length ? '<p class="muted">No focus blocks this day.</p>' : ''}`;
+}
+
+function grid() {
+  const w = variant === 'B' ? week : 0;
+  const days = Array.from({ length: 7 }, (_, i) => w * 7 + i), shown = weekBlocks(w);
+  if (Math.floor(picked / 7) !== w) picked = w ? 7 : TODAY;
+  const cls = (d) => `${d === TODAY ? 'today' : ''} ${off.has(d) ? 'off' : ''}`;
+  const heads = days.map((d) => {
+    const text = `<span>${DAY[d % 7].slice(0, 3)}</span><span>${FIRST + d}</span>${off.has(d) ? '<span>off</span>' : ''}`;
+    return variant === 'B' ? `<button data-pick="${d}" aria-pressed="${d === picked}" class="${cls(d)}">${text}</button>` : `<div class="${cls(d)}">${text}</div>`;
+  }).join('');
+  const rows = TOPICS.map((t, i) => {
+    const own = shown.filter((b) => b.topic === i);
+    return `<div class="name" style="--c:var(--t${i})">${t}<small>${own.filter(done).length} of ${own.length}</small></div>` + days.map((d) =>
+      `<div class="${off.has(d) ? 'off' : ''}">${own.filter((b) => b.day === d).map((b) => `<span class="chip ${!done(b) && d < TODAY ? 'missed' : ''}" style="--c:var(--t${i})">${done(b) ? '✓' : d < TODAY ? '–' : b.at}</span>`).join('')}</div>`).join('');
+  }).join('');
+  const nav = variant === 'B' ? `<button class="btn" data-week="${1 - w}">${w ? '‹ This week' : 'Next week ›'}</button>` : '';
+  return `<div class="head"><h2>${shown.filter(done).length} of ${shown.length} blocks done</h2>${nav}</div>
+    <div class="grid"><div></div>${heads}${rows}</div>
+    ${variant === 'B' ? `<div class="list">${row(picked)}</div><p class="muted">Tap a day above the grid to choose another one.</p>` : ''}
+    ${variant === 'A' ? `<button class="link" data-go="Off">Days off</button>` : ''}
+    <span class="muted">Change the base week</span>`;
+}
+
+const daysOff = () => `<button class="link" data-go="Week">‹ Week</button><h2>Days off</h2>
+  <p class="muted">On a day off there are no blocks and no pushes. Turn it back on and everything returns.</p>
+  ${[0, 1].map((w) => `<h3>${w ? 'Next week' : 'This week'}</h3><div class="list">${Array.from({ length: 7 }, (_, i) => row(w * 7 + i)).join('')}</div>`).join('')}`;
+
+function render() {
+  if (tab === 'Off' && variant !== 'A') tab = 'Week';
+  const at = document.querySelector('.days')?.scrollLeft ?? 0;
+  tabs.innerHTML = ['Focus', 'Week'].map((t) => `<button data-go="${t}" ${tab === t || (tab === 'Off' && t === 'Week') ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  main.innerHTML = { Focus: focus, Week: grid, Off: daysOff }[tab]();
+  const strip = document.querySelector('.days');
+  if (strip) strip.scrollLeft = at;
+  label.textContent = NAMES[variant];
+  state.textContent = 'Off: ' + ([...off].sort((a, b) => a - b).map(short).join(', ') || 'no days');
+}
+const flip = (d) => off.has(d) ? off.delete(d) : off.add(d);
+function go(step) {
+  const keys = Object.keys(NAMES);
+  variant = keys[(keys.indexOf(variant) + step + 3) % 3];
+  tab = variant === 'C' ? 'Focus' : 'Week'; week = 0; picked = TODAY;
+  try { history.replaceState(null, '', '?variant=' + variant); } catch { /* a preview may refuse this */ }
+  render();
+}
+const [tabs, main, label, state] = ['tabs', 'main', 'label', 'state'].map((id) => document.getElementById(id));
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id) return go(b.id === 'next' ? 1 : -1);
+  const { go: to, pick, week: w, toggle } = b.dataset;
+  if (to) { tab = to; scrollTo(0, 0); } if (pick) picked = +pick; if (w) { week = +w; } if (toggle) flip(+toggle);
+  render();
+});
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset.off; if (d === undefined) return;
+  flip(+d); render(); document.querySelector(`[data-off="${d}"]`)?.focus();
+});
+document.addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+tab = variant === 'C' ? 'Focus' : 'Week';
+render();
+</script>
+</body>
+</html>
