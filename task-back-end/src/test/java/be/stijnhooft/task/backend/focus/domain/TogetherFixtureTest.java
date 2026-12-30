@@ -45,7 +45,7 @@ class TogetherFixtureTest {
 
         assertThat(List.of(fixture.changes(), reversed, rotated))
                 .as(fixture.rule())
-                .allSatisfy(changes -> assertThat(BlockNow.of(planned, changes))
+                .allSatisfy(changes -> assertThat(BlockNow.of(planned, changes, List.of()))
                         .extracting(TogetherFixtureTest::seen)
                         .isEqualTo(fixture.expected()));
     }

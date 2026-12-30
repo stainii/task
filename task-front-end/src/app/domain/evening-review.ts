@@ -11,15 +11,17 @@ const REVIEW_STARTS: Minute = 21 * 60;
 
 /**
  * The blocks that the review of this day asks about, in the order of the day: the open ones that are over
- * when it starts. A block with only a label has no end before its day is over, so it is not asked about.
+ * when it starts. A block with only a label has no end before its day is over, so it is not asked about. Neither is one
+ * that a day off hides.
  *
  * This rule exists twice: here and in the back end's `FocusBlock`. Both sides run `/focus-fixtures/review/`.
  */
 export function blocksToReview(weeks: FocusWeeks, evening: IsoDate): readonly BlockNow[] {
   return blocksNow(weeks)
     .filter(
-      ({ block, status }) =>
+      ({ block, status, hidden }) =>
         status === 'OPEN' &&
+        !hidden &&
         block.day === evening &&
         block.start !== null &&
         minuteOf(block.start) + block.minutes <= REVIEW_STARTS,

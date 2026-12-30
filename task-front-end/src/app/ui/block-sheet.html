@@ -38,7 +38,7 @@
             <span class="hint">{{
               countsFor.block
                 ? 'Replaces ' + nameOf(countsFor.block)
-                : countsFor.topic.name + ' has no open block left this week'
+                : countsFor.topic.name + ' has no open block left ' + week()
             }}</span>
           </button>
         }
@@ -53,7 +53,7 @@
       }
 
       @if (swap(); as swap) {
-        <h3>Swap for this week</h3>
+        <h3>Swap for {{ week() }}</h3>
         <button type="button" (click)="swapWith(target, swap.partner)">{{ swap.label }}</button>
       }
 

@@ -209,7 +209,7 @@ describe('the evening review', () => {
 
     const target = { block: evening, topic: piano, status: 'OPEN', reason: null } as const;
     await TestBed.inject(BlockActs).move(
-      { ...target, replaces: null, moved: false, swappedWith: null, changes: [] },
+      { ...target, replaces: null, moved: false, swappedWith: null, hidden: false, changes: [] },
       { day: '2026-05-16', start: '11:00' },
     );
     await settle();

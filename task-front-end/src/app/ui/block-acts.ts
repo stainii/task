@@ -18,7 +18,7 @@ import { LocalStore } from '../store/local-store';
 import { SyncService } from '../sync/sync';
 import { BlockSheets } from './block-sheets';
 import { Toasts, ToastOffer } from './toasts';
-import { blockName, freeMomentLabel, momentLabel } from './wording';
+import { blockName, freeMomentLabel, momentLabel, weekLabel } from './wording';
 
 /**
  * What the user does to a focus block. Each act is one focus change, with an Undo in the corner.
@@ -58,7 +58,7 @@ export class BlockActs {
   }
 
   /**
-   * Exchanges the topics of two blocks, for this week. When they are swapped already it takes that back, so the
+   * Exchanges the topics of two blocks, for their week. When they are swapped already it takes that back, so the
    * same tap goes both ways.
    */
   async swap(target: BlockNow, partner: BlockNow): Promise<void> {
@@ -120,7 +120,8 @@ export class BlockActs {
     }
     const free = await this.firstFree(target);
     if (free === undefined) {
-      return this.act(target, fields, `${said}. No free moment is left this week.`);
+      const week = weekLabel(target.block.day, today(this.now()));
+      return this.act(target, fields, `${said}. No free moment is left ${week}.`);
     }
     const offered = `First free moment: ${freeMomentLabel(free)}.`;
     return this.act(target, fields, `${said}. ${offered}`, (skipped) => ({

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { IsoDate } from '../domain/dates';
 import { BaseWeek, PlanChange } from '../domain/base-week';
 import { FocusWeeks } from '../domain/focus';
 import { FocusChange } from '../domain/focus-changes';
@@ -23,6 +24,14 @@ export class FocusApi {
 
   async saveBaseWeek(week: BaseWeek): Promise<void> {
     await firstValueFrom(this.http.put('/api/base-week', week));
+  }
+
+  async turnDayOff(day: IsoDate, since: Date): Promise<void> {
+    await firstValueFrom(this.http.put(`/api/days-off/${day}`, { since: since.toISOString() }));
+  }
+
+  async turnDayOn(day: IsoDate): Promise<void> {
+    await firstValueFrom(this.http.delete(`/api/days-off/${day}`));
   }
 
   send(change: FocusChange): Promise<SendResult> {

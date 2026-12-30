@@ -5,9 +5,11 @@ import be.stijnhooft.task.backend.TestClock;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
 import be.stijnhooft.task.backend.focus.domain.BlockLinks;
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
+import be.stijnhooft.task.backend.focus.domain.DayOff;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.FocusChange;
 import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.DayOffRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
@@ -77,6 +79,9 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
     private FocusChangeRepository changeRepository;
 
     @Autowired
+    private DayOffRepository dayOffRepository;
+
+    @Autowired
     private Clock clock;
 
     @Test
@@ -98,6 +103,17 @@ class BaseWeekEditIntegrationTest extends AbstractIntegrationTestCases {
         assertThat(topicsNow()).containsExactly(topic);
         assertThat(weeks.get("fixedHours")).containsExactly(hours);
         assertThat(weeks.get("allowedMoments")).containsExactly(moment);
+    }
+
+    @Test
+    void aSaveDoesNotTurnADayOnAgain() {
+        var dayOff = new DayOff(nextMonday(), Instant.EPOCH);
+        dayOffRepository.addIfNew(dayOff);
+
+        save(aWeek(aTopic("Piano", aDefinition("MONDAY", "20:00")))).expectStatus().isOk();
+
+        assertThat(dayOffRepository.findByDayBetween(nextMonday(), nextMonday())).containsExactly(dayOff);
+        dayOffRepository.delete(nextMonday());
     }
 
     @Test

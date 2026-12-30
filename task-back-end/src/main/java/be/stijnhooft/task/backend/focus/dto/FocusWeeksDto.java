@@ -1,9 +1,11 @@
 package be.stijnhooft.task.backend.focus.dto;
 
+import be.stijnhooft.task.backend.focus.domain.DayOff;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.UUID;
 /// @param monday the first day of the two weeks, so a client can tell when what it holds is too old
 /// @param revision which base week this is. An edit names the one it started from
 /// @param topics highest priority first. A removed one comes last, and only while these weeks have a block of it
+/// @param daysOff those of these two weeks. The client works out which blocks they hide
 /// @param changes every change to the blocks above. The client applies them, so a block has no status here
 public record FocusWeeksDto(
         LocalDate monday,
@@ -21,8 +24,16 @@ public record FocusWeeksDto(
         List<BaseWeekDto.TopicDto> topics,
         List<BaseWeekDto.FixedHoursDto> fixedHours,
         List<BaseWeekDto.AllowedMomentDto> allowedMoments,
+        List<DayOffDto> daysOff,
         List<BlockDto> blocks,
         List<FocusChangeDto> changes) {
+
+    public record DayOffDto(LocalDate day, Instant since) {
+
+        public static DayOffDto of(DayOff dayOff) {
+            return new DayOffDto(dayOff.day(), dayOff.since());
+        }
+    }
 
     public record BlockDto(
             UUID id,

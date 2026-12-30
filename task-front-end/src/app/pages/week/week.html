@@ -13,9 +13,13 @@
         <span
           role="columnheader"
           [class.today]="day.today"
+          [class.off]="day.off"
           [attr.aria-current]="day.today ? 'date' : null"
         >
           {{ day.name }} <span class="date">{{ day.date }}</span>
+          @if (day.off) {
+            &ngsp;<span class="visually-hidden">day</span> off
+          }
         </span>
       }
     </div>
@@ -27,7 +31,7 @@
           >&ngsp;<span class="count">{{ count(row) }}</span>
         </span>
         @for (day of row.days; track day.day) {
-          <span class="cell" role="cell">
+          <span class="cell" [class.off]="dayNames()[$index].off" role="cell">
             @if (day.blocks.length > 0) {
               <ul>
                 @for (item of day.blocks; track item.block.id) {
@@ -90,6 +94,9 @@
       <div class="day">
         <h3 [class.today]="name.today" [attr.aria-current]="name.today ? 'date' : null">
           {{ name.name }} <span class="date">{{ name.date }}</span>
+          @if (name.off) {
+            &ngsp;<span class="visually-hidden">day</span> off
+          }
         </h3>
         <ul class="untimed">
           @for (item of day.untimed; track item.block.id) {
@@ -107,7 +114,11 @@
             </li>
           }
         </ul>
-        <ul class="hours" [style.height.px]="pixels(schedule.to - schedule.from)">
+        <ul
+          class="hours"
+          [class.off]="name.off"
+          [style.height.px]="pixels(schedule.to - schedule.from)"
+        >
           @for (item of day.timed; track item.kind === 'fixed' ? item.hours.id : item.block.id) {
             @if (item.kind === 'fixed') {
               <li

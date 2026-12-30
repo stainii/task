@@ -183,6 +183,22 @@ describe('the free moments for a block', () => {
   });
 });
 
+describe('a day off', () => {
+  it('has no free moments, but the user may still pick it', () => {
+    const daysOff = [{ day: '2026-05-15', since: '2026-05-11T12:00:00Z' }];
+    const saturday = anAllowedMoment({ weekday: 'SATURDAY' });
+    const weeks = weeksWith({ allowedMoments: [anAllowedMoment(), saturday], daysOff });
+    const now = minuteOf('12:00');
+
+    expect(freeMoments(weeks, target(weeks, moving), '2026-05-13', now)).toMatchObject([
+      { day: '2026-05-16' },
+    ]);
+    expect(
+      whyNotTo(target(weeks, moving), { day: '2026-05-15', start: '20:30' }, '2026-05-13', now),
+    ).toBeNull();
+  });
+});
+
 describe('a day and time of your own', () => {
   const weeks = weeksWith({ blocks: [aBlock(running, { day: '2026-05-15', start: '20:00' })] });
   const why = (day: string, start: string) =>

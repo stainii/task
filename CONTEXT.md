@@ -604,6 +604,18 @@ A block is not a task. A task is finished; a block passes.
 Resolved in [#104](https://github.com/stainii/task/issues/104),
 [ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
 
+### Day off
+
+**A day on which Focus asks nothing of you**, such as a holiday. You turn a whole day off or on, in this week or the
+next, and only with a connection. It hides the blocks that are left undone and the **fixed hours**. Hidden blocks send no
+push, are not in the **evening review** and do not count. A block that is done or replaced stays visible, and so does
+one that you moved there after the day was turned off.
+
+A day off is not a **focus change**, and it is not part of the **base week**. Tasks stay due.
+
+Resolved in [#129](https://github.com/stainii/task/issues/129),
+[ADR-0023](docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md).
+
 ### Clearing
 
 **Taking a later focus block of today away, to make room for tasks that are due today.** Focus offers it on a card, when

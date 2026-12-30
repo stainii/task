@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { FocusBlock, FocusWeeks, Minute, Topic, weekOf } from '../../domain/focus';
+import { FocusBlock, FocusWeeks, isDayOff, Minute, Topic, weekOf } from '../../domain/focus';
 import { BlockState, HOUR, hourSchedule, TopicRow, WeekBlock, weekRows } from '../../domain/week';
 import { LocalStore } from '../../store/local-store';
 import { BlockSheets } from '../../ui/block-sheets';
@@ -55,14 +55,16 @@ export class Week {
     return weeks && this.nothing() === null ? weeks : null;
   });
 
-  protected readonly dayNames = computed(() =>
-    this.days().map((day, index) => ({
+  protected readonly dayNames = computed(() => {
+    const weeks = this.weeks();
+    return this.days().map((day, index) => ({
       day,
       name: weekdayName(index).slice(0, 3),
       date: Number(day.slice(-2)),
       today: day === this.today(),
-    })),
-  );
+      off: !!weeks && isDayOff(weeks, day),
+    }));
+  });
 
   protected readonly rows = computed(() => {
     const weeks = this.shown();

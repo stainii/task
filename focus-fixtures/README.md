@@ -89,12 +89,31 @@ that day that end at 21:00 or earlier.
 - `block` is the plan. The `changes` have the format above. The block has the id that ends in `aa`, and one that ends
   in `bb` is another block of the same week.
 
+## Which blocks a day off hides
+
+The files in `days-off/` pin which blocks a day off hides. The server sends no push for them and leaves them out of the
+review. The client does not show or count them.
+
+```jsonc
+{
+  "rule": "the one sentence this fixture exists to pin",
+  "blocks": [{ "id": "…", "definitionId": "…", "topicId": "…", "day": "2026-05-13", "start": "18:00" }],
+  "daysOff": [{ "day": "2026-05-13", "since": "2026-05-11T12:00:00Z" }],
+  "changes": [],
+  "hidden": ["…"]
+}
+```
+
+- `since` is when the day was turned off. It is compared with the `dateTime` of the move that counts.
+- `hidden` holds the ids of the hidden blocks, in the order of `blocks`.
+
 ## Running them
 
 Adding a file adds a test on both sides. Both suites fail when they find no files.
 
 - Java: `task-back-end/src/test/java/…/focus/domain/FocusFixtureTest.java`, `TogetherFixtureTest.java` for
-  `together/`, `MoveFixtureTest.java` for `moves/`
-  and `ReviewFixtureTest.java` for `review/`
+  `together/`, `MoveFixtureTest.java` for `moves/`,
+  `ReviewFixtureTest.java` for `review/` and `DaysOffFixtureTest.java` for `days-off/`
 - TypeScript: `task-front-end/src/app/domain/focus-changes.fixtures.spec.ts`, `focus.fixtures.spec.ts` for `together/`,
-  `free-moments.fixtures.spec.ts` for `moves/` and `evening-review.fixtures.spec.ts` for `review/`
+  `free-moments.fixtures.spec.ts` for `moves/`, `evening-review.fixtures.spec.ts` for `review/` and
+  `days-off.fixtures.spec.ts` for `days-off/`

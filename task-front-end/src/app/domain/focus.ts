@@ -1,6 +1,13 @@
 import { isDue, startedWork } from './bands';
 import { addDays, daysUntil, IsoDate, today as dayOf } from './dates';
-import { FocusChange, NotDoneReason, outcomeAfter, StatusNow, thatCount } from './focus-changes';
+import {
+  FocusChange,
+  moveThatCounts,
+  NotDoneReason,
+  outcomeAfter,
+  StatusNow,
+  thatCount,
+} from './focus-changes';
 import { closedAt } from './fold';
 import { Task } from './task';
 
@@ -104,6 +111,13 @@ export interface AllowedMoment {
   readonly duringFixedHours: boolean;
 }
 
+/** A day on which Focus asks nothing. {@link blocksNow} says which blocks it hides. */
+export interface DayOff {
+  readonly day: IsoDate;
+  /** When it was turned off, by the clock of that device, as an ISO-8601 instant. */
+  readonly since: string;
+}
+
 export interface FocusWeeks {
   /** The first day of the two weeks below. */
   readonly monday: IsoDate;
@@ -113,6 +127,7 @@ export interface FocusWeeks {
   readonly topics: readonly Topic[];
   readonly fixedHours: readonly FixedHours[];
   readonly allowedMoments: readonly AllowedMoment[];
+  readonly daysOff: readonly DayOff[];
   readonly blocks: readonly FocusBlock[];
   /** What was done to the blocks above, in no particular order. */
   readonly changes: readonly FocusChange[];
@@ -124,6 +139,10 @@ const DAYS_HELD = 14;
 export function covers(weeks: FocusWeeks, day: IsoDate): boolean {
   const offset = daysUntil(weeks.monday, day);
   return offset >= 0 && offset < DAYS_HELD;
+}
+
+export function isDayOff(weeks: FocusWeeks, day: IsoDate): boolean {
+  return weeks.daysOff.some((off) => off.day === day);
 }
 
 /** The seven days of the week this day is in, Monday first. */
@@ -167,6 +186,11 @@ export interface BlockNow {
   readonly moved: boolean;
   /** The id of the block it exchanged its topic with. */
   readonly swappedWith: string | null;
+  /**
+   * Whether it is on a day off and asks nothing. No screen shows it and it does not count, but it still takes part in
+   * replacing and swapping.
+   */
+  readonly hidden: boolean;
   /** The changes that made it so, in no particular order. */
   readonly changes: readonly FocusChange[];
 }
@@ -175,7 +199,7 @@ export interface BlockNow {
  * Every block of these weeks as it is now.
  *
  * What a change says about another block exists twice: here and in the back end's `BlockNow`. Every rule has a
- * file in `/focus-fixtures/together/`, which both sides run.
+ * file in `/focus-fixtures/together/`, which both sides run. Those about days off are in `/focus-fixtures/days-off/`.
  */
 export function blocksNow(weeks: FocusWeeks): readonly BlockNow[] {
   const topics = new Map(weeks.topics.map((topic) => [topic.id, topic]));
@@ -185,6 +209,7 @@ export function blocksNow(weeks: FocusWeeks): readonly BlockNow[] {
     const changes = weeks.changes.filter((change) => change.blockId === planned.id);
     return { planned, changes, outcome: outcomeAfter(changes) };
   });
+  const offSince = new Map(weeks.daysOff.map((off) => [off.day, off.since]));
   const replaced = new Set(own.map(({ outcome }) => outcome.replaces));
 
   return own.flatMap(({ planned, changes, outcome }) => {
@@ -199,19 +224,37 @@ export function blocksNow(weeks: FocusWeeks): readonly BlockNow[] {
     const place = moved ? { ...planned, day, start, label: null, reminder: null } : planned;
     // What you did yourself stays done.
     const byAnother = replaced.has(planned.id) && outcome.status !== 'DONE';
+    const status = byAnother ? 'REPLACED' : outcome.status;
     return [
       {
         block: { ...place, topicId, definitionId },
         topic,
-        status: byAnother ? 'REPLACED' : outcome.status,
+        status,
         reason: byAnother ? null : outcome.reason,
         replaces,
         moved,
         swappedWith: partner?.id ?? null,
+        hidden: isHidden(status, offSince.get(place.day), changes),
         changes,
       },
     ];
   });
+}
+
+/**
+ * A day off hides what is left undone there. A block that was moved there after the day was turned off is an ordinary
+ * block, because you chose that day for it.
+ */
+function isHidden(
+  status: StatusNow,
+  offSince: string | undefined,
+  changes: readonly FocusChange[],
+): boolean {
+  if (offSince === undefined || countsAsDone(status)) {
+    return false;
+  }
+  const move = moveThatCounts(changes);
+  return move === null || Date.parse(move.dateTime) <= Date.parse(offSince);
 }
 
 /** With whom each block swapped its topic. A block is in one swap at most, and the newest one wins. */
@@ -251,13 +294,13 @@ export interface BlockEntry extends BlockNow {
   readonly at: Minute;
 }
 
-/** A day from morning to evening. */
+/** A day from morning to evening. A day off has no fixed hours, and no blocks that it hides. */
 export function dayLine(weeks: FocusWeeks, day: IsoDate): readonly DayEntry[] {
   const weekday = WEEKDAYS[weekdayIndex(day)];
   const entries: DayEntry[] = blocksNow(weeks)
-    .filter(({ block }) => block.day === day)
+    .filter(({ block, hidden }) => block.day === day && !hidden)
     .map((now) => ({ kind: 'block', at: placeOf(now.block), ...now }));
-  for (const hours of weeks.fixedHours) {
+  for (const hours of isDayOff(weeks, day) ? [] : weeks.fixedHours) {
     if (hours.weekday === weekday) {
       entries.push({ kind: 'fixed', at: minuteOf(hours.from), hours });
     }
@@ -274,7 +317,9 @@ export interface TopicCount {
 
 /** The counts over these days, highest priority first. A topic without a block then has no count. */
 export function topicCounts(weeks: FocusWeeks, days: readonly IsoDate[]): readonly TopicCount[] {
-  const blocks = blocksNow(weeks).filter(({ block }) => days.includes(block.day));
+  const blocks = blocksNow(weeks).filter(
+    ({ block, hidden }) => days.includes(block.day) && !hidden,
+  );
   return weeks.topics
     .map((topic) => {
       const own = blocks.filter((now) => now.topic === topic);

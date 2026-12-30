@@ -345,4 +345,28 @@ describe('the Week screen', () => {
     vi.advanceTimersByTime(60_000);
     expect(fetches).toBe(2);
   });
+
+  it('hatches a day off, and leaves out its fixed hours and what was left undone', async () => {
+    const done = aBlock(piano, { day: '2026-05-12' });
+    await render(
+      someWeeks({
+        topics,
+        blocks: [done, aBlock(running, { day: '2026-05-12' }), aBlock(piano)],
+        fixedHours: [someFixedHours({ weekday: 'TUESDAY' })],
+        daysOff: [{ day: '2026-05-12', since: '2026-05-11T12:00:00Z' }],
+        changes: [aChange({ blockId: done.id })],
+      }),
+    );
+
+    expect(spoken('h2')).toEqual(['1 of 2 blocks done']);
+    expect(spoken('[role=columnheader].off')).toEqual(['Tue 12 day off']);
+    // One in the row of each topic.
+    expect(spoken('.cell.off')).toEqual(['Done, 18:00', '']);
+
+    toggle()?.click();
+    await fixture.whenStable();
+    expect(spoken('.schedule h3')[1]).toBe('Tue 12 day off');
+    expect(element().querySelectorAll('.schedule .hours.off')).toHaveLength(1);
+    expect(spoken('.schedule .fixed')).toEqual([]);
+  });
 });

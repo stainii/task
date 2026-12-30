@@ -43,7 +43,7 @@ class ReviewFixtureTest {
 
         var another = new FocusBlock(ANOTHER, UUID.randomUUID(), UUID.randomUUID(), planned.day(), 60, null, "Monday",
                 null);
-        var now = BlockNow.of(List.of(block, another), fixture.changes()).getFirst();
+        var now = BlockNow.of(List.of(block, another), fixture.changes(), List.of()).getFirst();
 
         assertThat(now.block().isAskedAboutOn(fixture.evening(), now.outcome()))
                 .as(fixture.rule())

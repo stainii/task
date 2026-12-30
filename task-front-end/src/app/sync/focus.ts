@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import { BaseWeek, PlanChange } from '../domain/base-week';
+import { IsoDate } from '../domain/dates';
 import { FocusWeeks } from '../domain/focus';
 import { LocalStore } from '../store/local-store';
 import { FocusApi } from './focus-api';
@@ -21,7 +22,7 @@ export class FocusService {
   /** Counts what makes an answer that is still under way too old to use. */
   private newest = 0;
 
-  /** Whether the base week can be saved now. Like a template, it is changed online only (ADR-0023). */
+  /** Whether the base week and the days off can be changed now. Like a template, that is online only (ADR-0023). */
   readonly writable = computed(() => this.status.online() && this.status.reachable());
 
   /**
@@ -62,6 +63,17 @@ export class FocusService {
   /** Saves the base week, and fetches the weeks that follow from it. */
   async saveBaseWeek(week: BaseWeek): Promise<void> {
     await this.api.saveBaseWeek(week);
+    await this.refresh();
+  }
+
+  /** Turns a day off from this moment, and fetches the weeks again. */
+  async turnDayOff(day: IsoDate, since: Date): Promise<void> {
+    await this.api.turnDayOff(day, since);
+    await this.refresh();
+  }
+
+  async turnDayOn(day: IsoDate): Promise<void> {
+    await this.api.turnDayOn(day);
     await this.refresh();
   }
 

@@ -175,7 +175,7 @@ need them; swiping and template firing are not covered end to end at all.
 | `expired-token-stalls.spec.ts` | a refused patch stalls and prompts, and survives the redirect to Keycloak and back |
 | `stream-resume.spec.ts` | a stranded device catches up on exactly what it missed — no gap, no duplicate |
 | `focus-tick-offline.spec.ts` | a block ticked off or moved offline leaves its own queue, and reaches a second device that has no stream for it |
-| `week-fits.spec.ts` | the Week screen, the block sheet, the Base week screen, the evening review, the card about tasks due today and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
+| `week-fits.spec.ts` | the Week screen, the block sheet, the Base week screen, the evening review, the card about tasks due today, a day off and the four tabs fit a phone of 340px. This is geometry, so it answers the fetch of the week itself, with long names |
 
 ```bash
 cd task-front-end && npm run e2e
@@ -336,7 +336,7 @@ Four rules in this app exist in both Java and TypeScript, and drift between them
   by [#68](https://github.com/stainii/task/issues/68). The rule under this bar's own *third
   implementation* clause: the server asks a trigger when it **last** came round, the authoring
   screen asks when it comes round **next**, and the second question got a second answer;
-- **the state of a focus block, what blocks do to each other, where a block may move, and whether the evening review asks about it** — [ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md):
+- **the state of a focus block, what blocks do to each other, where a block may move, whether the evening review asks about it, and whether a day off hides it** — [ADR-0023](adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md):
   *no rule without a fixture*, in [`/focus-fixtures/`](../focus-fixtures/README.md), added by
   [#106](https://github.com/stainii/task/issues/106).
 

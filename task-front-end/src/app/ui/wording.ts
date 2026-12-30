@@ -7,6 +7,7 @@ import {
   isMissed,
   weekdayIndex,
   WEEKDAYS,
+  weekOf,
 } from '../domain/focus';
 import { swapPartnerOf } from '../domain/block-links';
 import { Clearing } from '../domain/due-today';
@@ -195,6 +196,11 @@ export function clearingLabel({ target, to }: Clearing): string {
   return target.topic.whenMissed === 'LAPSE'
     ? 'Becomes not done'
     : 'Becomes not done, because no free moment is left this week';
+}
+
+/** `this week` or `next week`, for a day of the two weeks that this device holds. */
+export function weekLabel(day: IsoDate, today: IsoDate): string {
+  return weekOf(today).includes(day) ? 'this week' : 'next week';
 }
 
 /** `Monday` for 0. */

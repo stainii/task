@@ -91,7 +91,7 @@ export function thatCount(changes: readonly FocusChange[]): readonly FocusChange
 export function outcomeAfter(changes: readonly FocusChange[]): BlockOutcome {
   const counting = thatCount(changes);
   const status = counting.find((change) => change.status !== null);
-  const move = counting.find((change) => change.day !== null);
+  const move = counting.find(isMove);
   return {
     status: status?.status ?? 'OPEN',
     reason: status?.reason ?? null,
@@ -99,6 +99,15 @@ export function outcomeAfter(changes: readonly FocusChange[]): BlockOutcome {
     start: move?.start ?? null,
     replaces: status?.replaces ?? null,
   };
+}
+
+/** The newest move of a block that counts. Null when the block is where it was planned. */
+export function moveThatCounts(changes: readonly FocusChange[]): FocusChange | null {
+  return thatCount(changes).find(isMove) ?? null;
+}
+
+function isMove(change: FocusChange): boolean {
+  return change.day !== null;
 }
 
 function newestFirst(a: FocusChange, b: FocusChange): number {

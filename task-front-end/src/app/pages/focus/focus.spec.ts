@@ -38,6 +38,21 @@ let now: Date;
 let fixture: ComponentFixture<Focus>;
 let fetches: number;
 
+/** What the server answers, or null when there is none. */
+let served: FocusWeeks | null;
+
+function turn(day: string, since: Date | null): Promise<void> {
+  if (served === null) {
+    return Promise.reject(new Error('no server here'));
+  }
+  const others = served.daysOff.filter((off) => off.day !== day);
+  served = {
+    ...served,
+    daysOff: since === null ? others : [...others, { day, since: since.toISOString() }],
+  };
+  return Promise.resolve();
+}
+
 /** 13 May 2026 is a Wednesday. */
 function at(time: string, day = '2026-05-13'): Date {
   return new Date(`${day}T${time}:00`);
@@ -126,6 +141,7 @@ describe('the Focus screen', () => {
     now = at('12:00');
     radio(false);
     fetches = 0;
+    served = null;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -137,8 +153,12 @@ describe('the Focus screen', () => {
           useValue: {
             weeks: () => {
               fetches++;
-              return Promise.reject(new Error('no server here'));
+              return served === null
+                ? Promise.reject(new Error('no server here'))
+                : Promise.resolve(served);
             },
+            turnDayOff: (day: string, since: Date) => turn(day, since),
+            turnDayOn: (day: string) => turn(day, null),
           },
         },
       ],
@@ -796,5 +816,158 @@ describe('the Focus screen', () => {
     fixture.destroy();
     vi.advanceTimersByTime(60_000);
     expect(fetches).toBe(2);
+  });
+
+  describe('a day off', () => {
+    const since = '2026-05-13T09:00:00Z';
+    const today = { day: '2026-05-13', since };
+
+    const turnButton = () => element().querySelector<HTMLButtonElement>('.turn');
+    async function tapTurn(): Promise<void> {
+      turnButton()?.click();
+      await settle();
+    }
+
+    /** With a connection, so the screen shows what the server holds. */
+    async function renderOnline(weeks: FocusWeeks): Promise<void> {
+      radio(true);
+      served = weeks;
+      await render(weeks);
+      await settle();
+    }
+
+    it('hides what is left undone and the fixed hours, and keeps what is done', async () => {
+      const [done, skipped, open] = [
+        aBlock(piano, { start: '08:00' }),
+        aBlock(piano, { start: '10:00' }),
+        aBlock(running),
+      ];
+      await render(
+        someWeeks({
+          topics,
+          blocks: [done, skipped, open],
+          fixedHours: [someFixedHours()],
+          daysOff: [today],
+          changes: [
+            aChange({ blockId: done.id }),
+            aChange({ blockId: skipped.id, status: 'NOT_DONE' }),
+          ],
+        }),
+      );
+
+      expect(texts('.off h3')).toEqual(['Day off']);
+      expect(texts('.line > li')).toEqual(['08:00 Piano 1 h Done', 'Now, 12:00']);
+      expect(texts('.counts li')).toEqual(['Piano 1 of 1']);
+      expect(texts('app-day-buttons .off')).toEqual(['Wed 13, day off']);
+    });
+
+    it('is turned off and on with one button, and gives every block back', async () => {
+      const block = aBlock(running);
+      const changes = [aChange({ blockId: block.id, status: 'NOT_DONE', reason: 'FAMILY' })];
+      await renderOnline(someWeeks({ topics, blocks: [block], changes }));
+      const before = texts('.line > li');
+      expect(texts('.turn')).toEqual(['Turn day off']);
+
+      await tapTurn();
+      expect(texts('.turn')).toEqual(['Turn day on']);
+      expect(texts('.line > li')).toEqual([]);
+      expect(texts('.nothing')).toEqual([]);
+
+      await tapTurn();
+      expect(texts('.line > li')).toEqual(before);
+      expect(texts('app-day-buttons .off')).toEqual([]);
+    });
+
+    it.each(['11', '21'])('can be the past or the next week: the %s', async (date) => {
+      await renderOnline(
+        someWeeks({
+          topics,
+          blocks: [aBlock(piano, { day: `2026-05-${date}` })],
+        }),
+      );
+      await pick(date);
+      expect(texts('.block h3')).toEqual(['Piano']);
+
+      await tapTurn();
+      expect(texts('.block h3')).toEqual([]);
+      expect(served?.daysOff.map(({ day }) => day)).toEqual([`2026-05-${date}`]);
+    });
+
+    it('cannot be changed without a connection, and still shows as off', async () => {
+      await render(someWeeks({ topics, blocks: [aBlock(piano)], daysOff: [today] }));
+
+      expect(turnButton()?.disabled).toBe(true);
+      expect(texts('.turn')).toEqual(['Turn day on']);
+      expect(texts('.off h3')).toEqual(['Day off']);
+    });
+
+    it('says so when the server does not take it', async () => {
+      await renderOnline(someWeeks({ topics, blocks: [aBlock(piano)] }));
+      served = null;
+
+      await tapTurn();
+
+      expect(texts('[role=alert]')).toEqual([
+        'The server did not take that. Try again in a moment.',
+      ]);
+      expect(texts('.block h3')).toEqual(['Piano']);
+    });
+
+    it('shows a block that was moved there afterwards, and asks about it from 21:00', async () => {
+      now = at('21:00');
+      const [before, after] = [
+        aBlock(piano, { day: '2026-05-14' }),
+        aBlock(running, { day: '2026-05-14' }),
+      ];
+      const move = { status: null, day: '2026-05-13', start: '19:00' };
+      await render(
+        someWeeks({
+          topics,
+          blocks: [aBlock(piano), before, after],
+          daysOff: [today],
+          changes: [
+            aChange({ ...move, blockId: before.id, dateTime: '2026-05-13T08:00:00Z' }),
+            aChange({ ...move, blockId: after.id, dateTime: '2026-05-13T10:00:00Z' }),
+          ],
+        }),
+      );
+
+      expect(texts('.block')).toEqual(['19:00 Running 1 h · moved Done']);
+      expect(texts('.counts li')).toEqual(['Running 0 of 1']);
+      expect(texts('.review')).toEqual(['1 block of today is still open Review']);
+    });
+
+    it('does not show the card about tasks due today', async () => {
+      const bins = aTask({ name: 'Bins', dueDate: '2026-05-13' });
+      await render(someWeeks({ topics, daysOff: [today] }), [bins]);
+
+      expect(texts('app-due-today')).toEqual([]);
+    });
+
+    it('still shows that card when another day is off', async () => {
+      const bins = aTask({ name: 'Bins', dueDate: '2026-05-13' });
+      await render(someWeeks({ topics, daysOff: [{ day: '2026-05-14', since }] }), [bins]);
+
+      expect(texts('app-due-today h2')).toEqual(['1 task is due today']);
+    });
+  });
+
+  it('counts the week of the day on screen, and opens and ticks off a block of next week', async () => {
+    const nextWeek = aBlock(piano, { day: '2026-05-20' });
+    await render(someWeeks({ topics, blocks: [aBlock(running), nextWeek] }));
+    expect(texts('.days button')).toHaveLength(14);
+    expect(texts('.counts li')).toEqual(['Running 0 of 1']);
+
+    await pick('20');
+    expect(texts('h2')).toEqual(['Wednesday 20 May']);
+    expect(texts('.counts li')).toEqual(['Piano 0 of 1']);
+    expect(element().querySelector('.counts')?.getAttribute('aria-label')).toBe(
+      'Blocks done next week',
+    );
+    element().querySelector<HTMLButtonElement>('.open')?.click();
+    expect(TestBed.inject(BlockSheets).showing()).toBe(nextWeek.id);
+
+    await tap('Done: Piano');
+    expect(texts('.counts li')).toEqual(['Piano 1 of 1']);
   });
 });

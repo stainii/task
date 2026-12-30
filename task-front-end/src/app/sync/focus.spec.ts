@@ -58,6 +58,28 @@ describe('fetching the focus weeks', () => {
     expect((await store.focusWeeks())?.revision).toBe('revision-2');
   });
 
+  it('turns a day off and on, and fetches the weeks again after each', async () => {
+    const sent: string[] = [];
+    const api = TestBed.inject(FocusApi);
+    api.turnDayOff = (day, since) => {
+      sent.push(`off ${day} ${since.toISOString()}`);
+      answer = () => Promise.resolve(someWeeks({ daysOff: [{ day, since: since.toISOString() }] }));
+      return Promise.resolve();
+    };
+    api.turnDayOn = (day) => {
+      sent.push(`on ${day}`);
+      answer = () => Promise.resolve(someWeeks());
+      return Promise.resolve();
+    };
+
+    await service.turnDayOff('2026-05-14', new Date('2026-05-13T10:00:00Z'));
+    expect((await store.focusWeeks())?.daysOff).toHaveLength(1);
+
+    await service.turnDayOn('2026-05-14');
+    expect((await store.focusWeeks())?.daysOff).toEqual([]);
+    expect(sent).toEqual(['off 2026-05-14 2026-05-13T10:00:00.000Z', 'on 2026-05-14']);
+  });
+
   it('keeps what it holds when the server cannot be reached', async () => {
     await service.refresh();
     answer = () => Promise.reject(new Error('offline'));

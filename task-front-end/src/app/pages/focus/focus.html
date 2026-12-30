@@ -1,17 +1,4 @@
-<div class="days" role="group" aria-label="Days of this week">
-  @for (button of dayButtons(); track button.day) {
-    <button
-      type="button"
-      [class.today]="button.today"
-      [attr.aria-current]="button.today ? 'date' : null"
-      [attr.aria-pressed]="button.picked"
-      (click)="pick(button.day)"
-    >
-      <span>{{ button.name }}</span>
-      <span class="date">{{ button.date }}</span>
-    </button>
-  }
-</div>
+<app-day-buttons [days]="dayButtons()" (picked)="pick($event)" />
 
 @if (toReview(); as words) {
   <a class="review" routerLink="/focus/review">
@@ -33,7 +20,7 @@
 <app-rejected-changes [changes]="refused()" (retry)="retry($event)" (discard)="discard($event)" />
 
 @if (counts().length > 0) {
-  <ul class="counts" aria-label="Blocks done this week">
+  <ul class="counts" [attr.aria-label]="'Blocks done ' + week()">
     @for (count of counts(); track count.topic.id) {
       <li [style.--topic]="colour(count.topic)">
         {{ count.topic.name }} {{ count.done }} of {{ count.planned }}
@@ -42,7 +29,25 @@
   </ul>
 }
 
-<h2>{{ title() }}</h2>
+<div class="head">
+  <h2>{{ title() }}</h2>
+  @if (known()) {
+    <button type="button" class="turn" [disabled]="!writable() || turning()" (click)="turn()">
+      {{ off() ? 'Turn day on' : 'Turn day off' }}
+    </button>
+  }
+</div>
+
+@if (notTurned()) {
+  <p class="problem" role="alert">The server did not take that. Try again in a moment.</p>
+}
+
+@if (off()) {
+  <div class="off">
+    <h3>Day off</h3>
+    <p>What was left to do is hidden. It sends no push and does not count.</p>
+  </div>
+}
 
 @if (nothing(); as words) {
   <p class="nothing">{{ words }}</p>
