@@ -123,13 +123,15 @@ test('a day off fits at 340px, and a swipe brings next week', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Turn day on' })).toBeEnabled();
   expect(await sticksOut(page)).toEqual([]);
 
+  // Not quite 1, because a snapped row can be a fraction of a pixel off.
+  const whole = { ratio: 0.99 };
   const days = page.getByRole('group', { name: /^Days of/ });
-  await expect(days.getByRole('button').nth(6)).toBeInViewport({ ratio: 1 });
+  await expect(days.getByRole('button').nth(6)).toBeInViewport(whole);
   await expect(days.getByRole('button').nth(7)).not.toBeInViewport();
   await days.hover();
   await page.mouse.wheel(400, 0);
-  await expect(days.getByRole('button').nth(7)).toBeInViewport({ ratio: 1 });
-  await expect(days.getByRole('button').nth(13)).toBeInViewport({ ratio: 1 });
+  await expect(days.getByRole('button').nth(7)).toBeInViewport(whole);
+  await expect(days.getByRole('button').nth(13)).toBeInViewport(whole);
 
   await page.getByRole('link', { name: 'Week' }).click();
   await expect(page.getByRole('columnheader', { name: /day off$/ })).toBeVisible();
