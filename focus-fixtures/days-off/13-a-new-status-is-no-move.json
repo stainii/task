@@ -1,0 +1,47 @@
+{
+  "rule": "A status that was set after the day was turned off does not make the block visible.",
+  "blocks": [
+    {
+      "id": "11111111-0000-0000-0000-000000000001",
+      "definitionId": "22222222-0000-0000-0000-000000000001",
+      "topicId": "33333333-0000-0000-0000-000000000001",
+      "day": "2026-05-13",
+      "start": "18:00"
+    }
+  ],
+  "daysOff": [
+    {
+      "day": "2026-05-13",
+      "since": "2026-05-11T12:00:00Z"
+    }
+  ],
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-11T13:00:00Z",
+      "status": "DONE",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": null,
+      "swapsWith": null,
+      "voids": null
+    },
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000002",
+      "blockId": "11111111-0000-0000-0000-000000000001",
+      "dateTime": "2026-05-11T14:00:00Z",
+      "status": "OPEN",
+      "reason": null,
+      "day": null,
+      "start": null,
+      "replaces": null,
+      "swapsWith": null,
+      "voids": null
+    }
+  ],
+  "hidden": [
+    "11111111-0000-0000-0000-000000000001"
+  ]
+}

@@ -5,12 +5,13 @@ import {
   blocksNow,
   END_OF_DAY,
   FocusWeeks,
+  isDayOff,
   Minute,
   minuteOf,
   placeOf,
   Topic,
 } from './focus';
-import { thatCount } from './focus-changes';
+import { moveThatCounts } from './focus-changes';
 import { FreeMoment, freeMoments } from './free-moments';
 import { Task } from './task';
 
@@ -28,7 +29,7 @@ export interface Clearing {
 
 /**
  * The tasks that ask for time: due today, in the overview's order. There are none while a tasks block of today is
- * left. An overdue task does not ask, because it would ask every day.
+ * left, or when today is off. An overdue task does not ask, because it would ask every day.
  */
 export function tasksAskingForTime(
   weeks: FocusWeeks,
@@ -36,6 +37,9 @@ export function tasksAskingForTime(
   today: IsoDate,
   now: Minute,
 ): readonly Task[] {
+  if (isDayOff(weeks, today)) {
+    return [];
+  }
   const tasksBlockLeft = openToday(weeks, today).some(
     ({ block, topic }) =>
       topic.shows === 'REST' &&
@@ -69,6 +73,6 @@ function openToday(weeks: FocusWeeks, today: IsoDate): readonly BlockNow[] {
 }
 
 function movedOn({ changes }: BlockNow, day: IsoDate): boolean {
-  const move = thatCount(changes).find((change) => change.day !== null);
-  return move !== undefined && dayOf(new Date(move.dateTime)) === day;
+  const move = moveThatCounts(changes);
+  return move !== null && dayOf(new Date(move.dateTime)) === day;
 }

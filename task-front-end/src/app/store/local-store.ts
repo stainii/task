@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { IsoDate } from '../domain/dates';
 import { spelledAs, spellingsOf } from '../domain/context-spelling';
 import { closedAt, foldOf, IncompleteTaskHistoryError } from '../domain/fold';
-import { AllowedMoment, FocusWeeks, NO_LINKS, Topic } from '../domain/focus';
+import { AllowedMoment, DayOff, FocusWeeks, NO_LINKS, Topic } from '../domain/focus';
 import { FocusChange, QueuedFocusChange, RefusedFocusChange } from '../domain/focus-changes';
 import { SyncCursor, SyncFailure } from '../domain/sync';
 import { Task, TaskPatch } from '../domain/task';
@@ -367,6 +367,7 @@ export class LocalStore {
       ...weeks,
       revision: (weeks as Partial<FocusWeeks>).revision ?? null,
       allowedMoments: allowedMomentsOf(weeks),
+      daysOff: daysOffOf(weeks),
       topics: weeks.topics.map(completeTopic).map((topic) => ({
         ...topic,
         context: topic.context === null ? null : spelledAs(contexts, topic.context),
@@ -786,6 +787,11 @@ function complete(change: FocusChange): FocusChange {
 /** Weeks that were stored before #108 have none. */
 function allowedMomentsOf(weeks: FocusWeeks): readonly AllowedMoment[] {
   return (weeks as Partial<FocusWeeks>).allowedMoments ?? [];
+}
+
+/** Weeks that were stored before #129 have none. */
+function daysOffOf(weeks: FocusWeeks): readonly DayOff[] {
+  return (weeks as Partial<FocusWeeks>).daysOff ?? [];
 }
 
 /** A topic that was stored before #109 says nothing about its base week, and one before #112 has no ideas or links. */

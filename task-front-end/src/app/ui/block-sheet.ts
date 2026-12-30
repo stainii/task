@@ -35,6 +35,7 @@ import {
   REASON_LABELS,
   swapOffer,
   weekdayName,
+  weekLabel,
 } from './wording';
 
 const WHY_NOT_WORDS: Record<WhyNot, string> = {
@@ -109,6 +110,12 @@ export class BlockSheet {
     return weeks && target ? swapOffer(weeks, target, this.screen.today()) : null;
   });
 
+  /** `this week` or `next week`: the week of this block. */
+  protected readonly week = computed(() => {
+    const day = this.target()?.block.day;
+    return day === undefined ? '' : weekLabel(day, this.screen.today());
+  });
+
   /** `Wednesday 13 May, 18:00 · 1 h`. */
   protected readonly when = computed(() => {
     const block = this.target()?.block;
@@ -168,8 +175,8 @@ export class BlockSheet {
       return null;
     }
     return this.needsNewMoment()
-      ? 'No free moment is left this week, so this block lapses.'
-      : 'No free moment is left this week.';
+      ? `No free moment is left ${this.week()}, so this block lapses.`
+      : `No free moment is left ${this.week()}.`;
   });
 
   protected readonly days = computed(() => {

@@ -6,11 +6,13 @@ import be.stijnhooft.task.backend.focus.domain.AllowedMoment;
 import be.stijnhooft.task.backend.focus.domain.BlockDefinition;
 import be.stijnhooft.task.backend.focus.domain.BlockOutcome;
 import be.stijnhooft.task.backend.focus.domain.BlockStatus;
+import be.stijnhooft.task.backend.focus.domain.DayOff;
 import be.stijnhooft.task.backend.focus.domain.FixedHours;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.NotDoneReason;
 import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.repository.AllowedMomentRepository;
+import be.stijnhooft.task.backend.focus.repository.DayOffRepository;
 import be.stijnhooft.task.backend.focus.repository.FixedHoursRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
@@ -73,6 +75,9 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
 
     @Autowired
     private FocusChangeRepository changeRepository;
+
+    @Autowired
+    private DayOffRepository dayOffRepository;
 
     @Autowired
     private StartingBlocks startingBlocks;
@@ -455,6 +460,75 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
                 .containsExactly(early.name(), movedHere.name(), late.name());
     }
 
+    /// Three blocks at 18:00 on Monday: one was planned there, and two were moved there from Sunday. The day was turned
+    /// off between the two moves. Which blocks a day off hides is in `/focus-fixtures/days-off/`. This is about the
+    /// push and the review.
+    @Test
+    void aHiddenBlockDoesNotStartAndIsNotAskedAboutUntilTheDayIsOnAgain() {
+        var monday = LocalDate.of(2026, 4, 13);
+        var planned = plannedTopic(monday, at(MONDAY, "18:00"));
+        var movedBefore = plannedTopic(monday, at(SUNDAY, "12:00"));
+        var movedAfter = plannedTopic(monday, at(SUNDAY, "12:00"));
+        var start = Instant.parse("2026-04-13T16:00:00Z");
+        dayOffRepository.addIfNew(new DayOff(monday, Instant.parse("2026-05-13T18:00:01Z")));
+        send(move(firstBlockOf(movedBefore), monday, "18:00")).expectStatus().isOk();
+        send(with(move(firstBlockOf(movedAfter), monday, "18:00"), "dateTime", "2026-05-13T18:00:02Z"))
+                .expectStatus().isOk();
+
+        assertThat(startingAt(start, planned)).isEmpty();
+        assertThat(startingAt(start, movedBefore)).isEmpty();
+        assertThat(startingAt(start, movedAfter)).hasSize(1);
+        assertThat(eveningReview.topicsToReviewOn(monday))
+                .contains(movedAfter.name())
+                .doesNotContain(planned.name(), movedBefore.name());
+
+        dayOffRepository.delete(monday);
+        assertThat(startingAt(start, planned)).hasSize(1);
+        assertThat(startingAt(start, movedBefore)).hasSize(1);
+        assertThat(eveningReview.topicsToReviewOn(monday)).contains(planned.name(), movedBefore.name());
+    }
+
+    /// Planning leaves the day off alone, and turning it on again brings the block back with its changes.
+    @Test
+    void aDayStaysOffUntilItIsTurnedOnAndKeepsItsBlocks() {
+        var block = plannedBlock();
+        var day = block.day();
+        send(change(block.id(), "NOT_DONE", null)).expectStatus().isOk();
+
+        turnOff(day, "2026-05-13T18:00:00.123Z").expectStatus().isOk();
+        turnOff(day, "2026-05-14T18:00:00Z").expectStatus().isOk();
+        plannerAt(TestClock.atNoonOn(thisMonday())).plan();
+        weeks().jsonPath(dayOff(day) + ".since").isEqualTo("2026-05-13T18:00:00.123Z")
+                .jsonPath("$.blocks[?(@.id=='%s')]".formatted(block.id())).isNotEmpty();
+
+        turnOn(day).expectStatus().isOk();
+        turnOn(day).expectStatus().isOk();
+        weeks().jsonPath(dayOff(day)).isEmpty()
+                .jsonPath(changesOf(block) + ".status").isEqualTo("NOT_DONE");
+
+        turnOff(day, "2026-05-15T18:00:00Z").expectStatus().isOk();
+        weeks().jsonPath(dayOff(day) + ".since").isEqualTo("2026-05-15T18:00:00Z");
+        turnOn(day).expectStatus().isOk();
+    }
+
+    /// From the Monday of this week to the Sunday of the next.
+    @ParameterizedTest
+    @CsvSource({"-1, 400", "0, 200", "13, 200", "14, 400"})
+    void onlyADayOfTheseTwoWeeksIsTurnedOff(int daysAfterMonday, int status) {
+        var day = thisMonday().plusDays(daysAfterMonday);
+
+        turnOff(day, "2026-05-13T18:00:00Z").expectStatus().isEqualTo(status);
+
+        assertThat(dayOffRepository.findByDayBetween(day, day)).hasSize(status == 200 ? 1 : 0);
+        turnOn(day).expectStatus().isOk();
+    }
+
+    @Test
+    void refusesADayOffWithoutAMomentOrAUser() {
+        turnOff(thisMonday(), null).expectStatus().isBadRequest();
+        client().delete().uri("/api/days-off/" + thisMonday()).exchange().expectStatus().isUnauthorized();
+    }
+
     /// The blocks of this topic that start in the minute up to and including this moment.
     private List<StartingBlock> startingAt(Instant moment, Topic topic) {
         return startingBlocks.openBlocksStartingIn(moment.minusSeconds(60), moment).stream()
@@ -513,6 +587,28 @@ class FocusModuleIntegrationTest extends AbstractIntegrationTestCases {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(change)
                 .exchange();
+    }
+
+    private RestTestClient.ResponseSpec turnOff(LocalDate day, String since) {
+        var body = new HashMap<String, Object>();
+        body.put("since", since);
+        return client().put()
+                .uri("/api/days-off/" + day)
+                .header("Authorization", getAuthorizationHeaderForUser())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange();
+    }
+
+    private RestTestClient.ResponseSpec turnOn(LocalDate day) {
+        return client().delete()
+                .uri("/api/days-off/" + day)
+                .header("Authorization", getAuthorizationHeaderForUser())
+                .exchange();
+    }
+
+    private static String dayOff(LocalDate day) {
+        return "$.daysOff[?(@.day=='%s')]".formatted(day);
     }
 
     private RestTestClient.BodyContentSpec weeks() {

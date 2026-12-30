@@ -6,6 +6,7 @@ import be.stijnhooft.task.backend.focus.StartingBlocks;
 import be.stijnhooft.task.backend.focus.domain.BlockNow;
 import be.stijnhooft.task.backend.focus.domain.FocusBlock;
 import be.stijnhooft.task.backend.focus.domain.Topic;
+import be.stijnhooft.task.backend.focus.repository.DayOffRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
@@ -32,6 +33,7 @@ public class BlockQueryService implements StartingBlocks, EveningReview {
     private final TopicRepository topicRepository;
     private final FocusBlockRepository blockRepository;
     private final FocusChangeRepository changeRepository;
+    private final DayOffRepository dayOffRepository;
     private final Clock clock;
 
     @Override
@@ -69,10 +71,13 @@ public class BlockQueryService implements StartingBlocks, EveningReview {
                 .isPresent();
     }
 
-    /// The blocks that were planned on these days, with their changes applied.
+    /// The blocks that were planned on these days, with their changes applied. Those that a day off hides are left out.
     private List<BlockNow> blocksBetween(LocalDate first, LocalDate last) {
         var blocks = blockRepository.findByDayBetween(first, last);
-        return BlockNow.of(blocks, changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList()));
+        var changes = changeRepository.findByBlockIds(blocks.stream().map(FocusBlock::id).toList());
+        return BlockNow.of(blocks, changes, dayOffRepository.findByDayBetween(first, last)).stream()
+                .filter(now -> !now.hidden())
+                .toList();
     }
 
     private Map<UUID, String> topicNamesOf(List<BlockNow> blocks) {

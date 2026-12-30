@@ -4,6 +4,7 @@ import {
   blocksNow,
   END_OF_DAY,
   FocusWeeks,
+  isDayOff,
   Minute,
   minuteOf,
   WEEKDAYS,
@@ -27,7 +28,7 @@ export interface FreeMoment {
  *
  * A moment is free when no other block and no fixed hour is there. A block that is not done or
  * replaced takes no time.
- * One without a start time has no hour to be in the way.
+ * One without a start time has no hour to be in the way. A day off has no free moments.
  */
 export function freeMoments(
   weeks: FocusWeeks,
@@ -67,6 +68,7 @@ export function freeMoments(
 
     if (
       suits &&
+      !isDayOff(weeks, day) &&
       !takenByBlock &&
       !takenByFixedHours &&
       whyNotTo(moving, { day, start }, today, now) === null

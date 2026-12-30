@@ -287,6 +287,37 @@ describe('the block sheet', () => {
     expect(toast().offer).toBeUndefined();
   });
 
+  it('treats a block of next week like a later one of this week', async () => {
+    const nextWeek = aBlock(piano, { day: '2026-05-20' });
+    const held = someWeeks({ topics, allowedMoments, blocks: [tonight, nextWeek] });
+    await open(held, nextWeek);
+    expect(texts('.moments button')).toEqual(['Friday 20:30, costs free time', 'Sunday 10:00']);
+    expect(texts('option')[0]).toBe('Mon 18');
+    expect(texts('option')).toHaveLength(7);
+
+    await tap('Friday 20:30');
+    expect(await stored(nextWeek)).toEqual({ status: 'OPEN', day: '2026-05-22', start: '20:30' });
+
+    await open({ ...held, allowedMoments: [] }, nextWeek);
+    expect(texts('.note')[0]).toBe('No free moment is left next week.');
+    await tap('Family');
+    expect((await stored(nextWeek)).status).toBe('NOT_DONE FAMILY');
+    expect(toast().what).toBe('Not done — Piano. No free moment is left next week.');
+  });
+
+  it('keeps a block that is moved to a day off visible', async () => {
+    const daysOff = [{ day: '2026-05-15', since: '2026-05-13T09:00:00Z' }];
+    await open({ ...weeks, daysOff }, tonight);
+    expect(texts('.moments button')).toEqual(['Sunday 10:00']);
+
+    await fill('select', '2026-05-15');
+    await tap('Move');
+
+    const held = (await TestBed.inject(LocalStore).focusWeeks()) as FocusWeeks;
+    const moved = blocksNow(held).find(({ block }) => block.id === tonight.id);
+    expect(moved).toMatchObject({ hidden: false, block: { day: '2026-05-15' } });
+  });
+
   it.each(['DONE', 'NOT_DONE'] as const)('opens a block that is %s again', async (status) => {
     const changes = [aChange({ blockId: tonight.id, status, dateTime: '2026-05-13T23:00:00Z' })];
     await open({ ...weeks, changes }, tonight);
@@ -475,6 +506,15 @@ describe('the block sheet', () => {
         expect(await statuses(skippedRun, later)).toEqual(['NOT_DONE FAMILY', 'OPEN']);
         await openAgain(skippedRun);
         expect(button('Do this on Saturday morning, instead of Running')).toBeDefined();
+      });
+
+      it('is offered with a block that a day off hides', async () => {
+        const daysOff = [{ day: later.day, since: '2026-05-13T09:00:00Z' }];
+        await open({ ...pair(run, later), daysOff }, run);
+
+        await tap('Swap with Piano, Saturday morning');
+
+        expect(await topicsOf(run, later)).toEqual(['Piano', 'Running']);
       });
 
       it('is not offered when the second one was not done', async () => {

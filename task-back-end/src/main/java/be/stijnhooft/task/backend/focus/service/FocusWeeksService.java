@@ -5,6 +5,7 @@ import be.stijnhooft.task.backend.focus.domain.Topic;
 import be.stijnhooft.task.backend.focus.dto.BaseWeekDto;
 import be.stijnhooft.task.backend.focus.dto.FocusChangeDto;
 import be.stijnhooft.task.backend.focus.dto.FocusWeeksDto;
+import be.stijnhooft.task.backend.focus.repository.DayOffRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusBlockRepository;
 import be.stijnhooft.task.backend.focus.repository.FocusChangeRepository;
 import be.stijnhooft.task.backend.focus.repository.TopicRepository;
@@ -26,6 +27,7 @@ public class FocusWeeksService {
     private final TopicRepository topicRepository;
     private final FocusBlockRepository blockRepository;
     private final FocusChangeRepository changeRepository;
+    private final DayOffRepository dayOffRepository;
     private final Clock clock;
 
     /// Everything a client needs to show this week and next week without a connection.
@@ -42,6 +44,8 @@ public class FocusWeeksService {
                         .map(BaseWeekDto.TopicDto::of).toList(),
                 baseWeek.fixedHours().stream().map(BaseWeekDto.FixedHoursDto::of).toList(),
                 baseWeek.allowedMoments().stream().map(BaseWeekDto.AllowedMomentDto::of).toList(),
+                dayOffRepository.findByDayBetween(weeks.monday(), weeks.lastDay()).stream()
+                        .map(FocusWeeksDto.DayOffDto::of).toList(),
                 blocks.stream().map(FocusWeeksDto.BlockDto::of).toList(),
                 changes.stream().map(FocusChangeDto::of).toList());
     }

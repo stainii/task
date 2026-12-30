@@ -213,6 +213,7 @@ diff. Do not hand-maintain a picture of this — read `docs/modules/components.p
   second queue, beside the outbox, so neither holds up the other. There is no stream. The client
   fetches this week and next week as a whole, every minute while Focus, Week or the evening review is on screen. A block's status,
   day and time are computed from its changes, in Java and in TypeScript, and `/focus-fixtures/` keeps the two equal.
+  A **day off** is no focus change: `PUT` and `DELETE` on `/api/days-off/{day}` turn it off and on, with a connection only.
 - **Templates firing** ([ADR-0001](adr/0001-one-task-aggregate-with-triggered-templates.md),
   [ADR-0016](adr/0016-the-due-check-ticks-hourly-and-starts-with-the-app.md),
   [ADR-0017](adr/0017-a-calendar-template-fires-for-its-latest-unclosed-date.md)) — one hourly

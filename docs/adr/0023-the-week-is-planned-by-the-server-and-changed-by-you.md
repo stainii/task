@@ -221,6 +221,30 @@ a moment is free: the user may choose to overlap.
   is no review before 21:00, because the week of Sunday is over.
 - An answer in the review is an ordinary focus change.
 
+### A day off asks nothing
+
+*Added by [#129](https://github.com/stainii/task/issues/129).*
+
+Any day of this week and the next can be turned off as a whole, also one that has passed.
+
+- **It hides what is left undone**: the blocks that are open, missed or *not done*, and the fixed hours. A hidden block
+  sends no push, is not in the evening review and does not count. A block that is *done* or *replaced* stays.
+- **A block that you moved there after the day was turned off is an ordinary block.** You chose that day for it. One
+  that was there before is hidden, also when it had been moved there. So a day off stores when it was turned off, and
+  that is compared with the `dateTime` of the move that counts.
+- **That moment is the client's clock**, like the `dateTime` of a change. Two acts on one device then always
+  keep their order, also when that clock is wrong. Turning off a day that is off already keeps the first moment.
+  Turning it on and off again sets a new one.
+- **Hidden blocks still take part in replacing and swapping.**
+- The app proposes no free moment on a day off, and the card about tasks due today does not show when today is off.
+  Tasks do not change, and the 07:30 push stays.
+- **It is stored by its date, apart from the base week, and it is not a focus change.** So no save and no planning turns
+  a day on again. It changes no block, so turning the day on brings every block back with its changes.
+- **It is written online only**, with `PUT` and `DELETE` on `/api/days-off/{day}`, like the base week. The days off come
+  with the focus weeks, so a day still shows as off without a connection.
+
+Focus is the only place to do it. Its day buttons cover both weeks, and its counts are those of the week on screen.
+
 ### Reading: the week as a whole, and no second stream
 
 ADR-0004 kept templates off the patch model because full parity means *a second patch model, a
@@ -228,7 +252,7 @@ second outbox, a second stream and a second fold*. Focus needs offline writes, s
 templates' way out. It pays for the outbox and the fold, and **not for the stream**.
 
 The client fetches this week and next week as one answer: topics, fixed hours, allowed moments, and
-planned blocks with their changes. It replaces what it held, as it does for templates. Changes still
+days off, and planned blocks with their changes. It replaces what it held, as it does for templates. Changes still
 waiting to be sent are kept and applied on top.
 
 It fetches at start, when the radio returns, when the app is shown again, and after a change was
@@ -288,7 +312,7 @@ shared fixtures in `/focus-fixtures/`, as `/fold-fixtures/` does for tasks.
 - The client's store gains a version, with stores for the held week and the second queue.
 - A minute of delay between two open devices is accepted. There is one user.
 - `/focus-fixtures/` is a second set of rules to keep equal on both sides. It is much smaller than
-  the first: four rules and a handful of fields.
+  the first: a few rules and a handful of fields.
 - `docs/quality-bar.md` applies unchanged. A block's day and time go through the `Clock` bean and
   the `NOW` token.
 

@@ -21,4 +21,8 @@ public record PlannedWeeks(LocalDate monday) {
     LocalDate lastDay() {
         return monday.plusWeeks(2).minusDays(1);
     }
+
+    boolean contains(LocalDate day) {
+        return !day.isBefore(monday) && !day.isAfter(lastDay());
+    }
 }

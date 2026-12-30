@@ -2,6 +2,7 @@ package be.stijnhooft.task.backend.focus.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -18,14 +19,16 @@ import java.util.stream.Stream;
 /// a week together. [BlockOutcome] looks at one.
 ///
 /// The rules in [#of] exist twice: here and in the front-end's `focus.ts`. Every rule has a file in
-/// `/focus-fixtures/together/`, which both sides run.
+/// `/focus-fixtures/together/`, which both sides run. Those about days off are in `/focus-fixtures/days-off/`.
 ///
 /// @param block with the topic and the definition it has after a swap
-public record BlockNow(FocusBlock block, BlockOutcome outcome) {
+/// @param hidden whether it is on a day off and asks nothing: no push, and no question in the review
+public record BlockNow(FocusBlock block, BlockOutcome outcome, boolean hidden) {
 
     /// @param planned whole weeks, because a change only names a block of the same week
     /// @param changes all changes to these blocks, in whatever order they arrived
-    public static List<BlockNow> of(List<FocusBlock> planned, List<FocusChange> changes) {
+    /// @param daysOff those of the same weeks
+    public static List<BlockNow> of(List<FocusBlock> planned, List<FocusChange> changes, List<DayOff> daysOff) {
         var counting = BlockOutcome.thatCount(changes);
         var changesOf = counting.stream().collect(Collectors.groupingBy(FocusChange::blockId));
         var outcomes = planned.stream().collect(Collectors.toMap(
@@ -35,15 +38,36 @@ public record BlockNow(FocusBlock block, BlockOutcome outcome) {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         var partners = partnersAmong(planned, counting);
+        var offSince = daysOff.stream().collect(Collectors.toMap(DayOff::day, DayOff::since));
         return planned.stream()
                 .map(block -> {
                     var partner = partners.get(block.id());
-                    var outcome = Objects.requireNonNull(outcomes.get(block.id()));
+                    var own = Objects.requireNonNull(outcomes.get(block.id()));
+                    var outcome = replaced.contains(block.id()) ? own.replaced() : own;
+                    var day = Objects.requireNonNullElse(outcome.day(), block.day());
                     return new BlockNow(
                             partner == null ? block : block.withTopicOf(partner),
-                            replaced.contains(block.id()) ? outcome.replaced() : outcome);
+                            outcome,
+                            isHidden(outcome, offSince.get(day), changesOf.getOrDefault(block.id(), List.of())));
                 })
                 .toList();
+    }
+
+    /// A day off hides what is left undone there. A block that was moved there after the day was turned off is an
+    /// ordinary block, because you chose that day for it.
+    ///
+    /// @param offSince    when the day of this block was turned off. Null when it is not off
+    /// @param newestFirst the changes of this block that count
+    private static boolean isHidden(
+            BlockOutcome outcome, @Nullable Instant offSince, List<FocusChange> newestFirst) {
+        if (offSince == null || outcome.status() == BlockStatus.DONE || outcome.status() == BlockStatus.REPLACED) {
+            return false;
+        }
+        return newestFirst.stream()
+                .filter(change -> change.day() != null)
+                .findFirst()
+                .filter(move -> move.dateTime().isAfter(offSince))
+                .isEmpty();
     }
 
     /// The blocks that a change that counts says something about.

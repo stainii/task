@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 
 import { NOW } from '../../clock';
-import { IsoDate, today } from '../../domain/dates';
+import { addDays, IsoDate, today } from '../../domain/dates';
 import { Clearing, firstToClear, tasksAskingForTime } from '../../domain/due-today';
 import { blocksToReview, reviewHasStarted } from '../../domain/evening-review';
 import {
@@ -12,6 +12,7 @@ import {
   DayEntry,
   dayLine,
   FocusWeeks,
+  isDayOff,
   isMissed,
   Progress,
   progressOf,
@@ -19,11 +20,13 @@ import {
   tasksOf,
   Topic,
   topicCounts,
+  weekdayIndex,
   weekOf,
 } from '../../domain/focus';
 import { completePatch } from '../../domain/patches';
 import { Task } from '../../domain/task';
 import { LocalStore } from '../../store/local-store';
+import { FocusService } from '../../sync/focus';
 import { SyncService } from '../../sync/sync';
 import { BlockActs } from '../../ui/block-acts';
 import { BlockIdea } from '../../ui/block-idea';
@@ -45,7 +48,9 @@ import {
   swapOffer,
   tasksDoneLabel,
   weekdayName,
+  weekLabel,
 } from '../../ui/wording';
+import { DayButton, DayButtons } from './day-buttons';
 import { DueToday } from './due-today';
 
 /** How many tasks a running block shows. It is a place to start, not a second overview. */
@@ -61,7 +66,7 @@ interface Running extends Progress {
 }
 
 /**
- * Today as a line from morning to evening, with the other days of this week one tap away
+ * Today as a line from morning to evening, with the other days of this week and the next one tap away
  * ([ADR-0023](../../../../docs/adr/0023-the-week-is-planned-by-the-server-and-changed-by-you.md)).
  *
  * Like the overview, it renders from the local store and never from a response.
@@ -69,13 +74,14 @@ interface Running extends Progress {
 @Component({
   selector: 'app-focus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BlockIdea, DueToday, Glyph, GlyphButton, RejectedChanges, RouterLink],
+  imports: [BlockIdea, DayButtons, DueToday, Glyph, GlyphButton, RejectedChanges, RouterLink],
   templateUrl: './focus.html',
   styleUrl: './focus.css',
 })
 export class Focus {
   private readonly store = inject(LocalStore);
   private readonly sync = inject(SyncService);
+  private readonly focus = inject(FocusService);
   private readonly acts = inject(BlockActs);
   private readonly sheets = inject(BlockSheets);
   private readonly completionToast = inject(CompletionToast);
@@ -103,25 +109,30 @@ export class Focus {
   /** Null follows today, so a screen left open moves on at midnight. */
   private readonly picked = signal<IsoDate | null>(null);
 
-  private readonly days = computed(() => weekOf(this.today()));
+  /** This week and the next. */
+  private readonly days = computed(() => [
+    ...weekOf(this.today()),
+    ...weekOf(addDays(this.today(), 7)),
+  ]);
 
   private readonly day = computed(() => {
     const picked = this.picked();
     return picked !== null && this.days().includes(picked) ? picked : this.today();
   });
 
-  protected readonly dayButtons = computed(() =>
-    this.days().map((day, index) => ({
+  protected readonly dayButtons = computed<readonly DayButton[]>(() =>
+    this.days().map((day) => ({
       day,
-      name: weekdayName(index).slice(0, 3),
+      name: weekdayName(weekdayIndex(day)).slice(0, 3),
       date: Number(day.slice(-2)),
       today: day === this.today(),
       picked: day === this.day(),
+      off: this.isOff(day),
     })),
   );
 
   protected readonly title = computed(
-    () => `${weekdayName(this.days().indexOf(this.day()))} ${dateLabel(this.day(), this.today())}`,
+    () => `${weekdayName(weekdayIndex(this.day()))} ${dateLabel(this.day(), this.today())}`,
   );
 
   protected readonly entries = computed<readonly DayEntry[]>(() => {
@@ -129,10 +140,13 @@ export class Focus {
     return weeks ? dayLine(weeks, this.day()) : [];
   });
 
-  /** The blocks done this week, per topic. */
+  /** `this week` or `next week`: the one that the counts are about. */
+  protected readonly week = computed(() => weekLabel(this.day(), this.today()));
+
+  /** The blocks done in the week of the day on screen, per topic. */
   protected readonly counts = computed(() => {
     const weeks = this.weeks();
-    return weeks ? topicCounts(weeks, this.days()) : [];
+    return weeks ? topicCounts(weeks, weekOf(this.day())) : [];
   });
 
   /** What the banner about open blocks says from 21:00, also while another day is shown. Null without them. */
@@ -159,9 +173,21 @@ export class Focus {
     focusChangeRows(this.sync.refusedFocusChanges(), this.now()),
   );
 
-  /** The entry the now line stands before. Null on another day than today. */
+  /** Whether this device knows the blocks of this day. If not, there is nothing to turn off. */
+  protected readonly known = computed(
+    () => this.weeks() !== undefined && whyNoWeek(this.weeks(), this.day()) === null,
+  );
+
+  protected readonly off = computed(() => this.isOff(this.day()));
+  protected readonly writable = this.focus.writable;
+  protected readonly turning = signal(false);
+
+  /** Whether the last try to turn this day off or on failed. */
+  protected readonly notTurned = signal(false);
+
+  /** The entry the now line stands before. Null on another day than today, and on a day off without entries. */
   protected readonly nowIndex = computed(() => {
-    if (this.day() !== this.today()) {
+    if (this.day() !== this.today() || (this.off() && this.entries().length === 0)) {
       return null;
     }
     const next = this.entries().findIndex((entry) => entry.at > this.minute());
@@ -179,13 +205,29 @@ export class Focus {
     if (why !== null || this.weeks() === undefined) {
       return why;
     }
-    return this.entries().some((entry) => entry.kind === 'block')
+    return this.off() || this.entries().some((entry) => entry.kind === 'block')
       ? null
       : 'No focus blocks this day.';
   });
 
   protected pick(day: IsoDate): void {
     this.picked.set(day === this.today() ? null : day);
+    this.notTurned.set(false);
+  }
+
+  /** Turns the day on screen off, or on again. There is no undo, because the same button is the undo. */
+  protected async turn(): Promise<void> {
+    const day = this.day();
+    this.turning.set(true);
+    this.notTurned.set(false);
+    try {
+      await (this.off() ? this.focus.turnDayOn(day) : this.focus.turnDayOff(day, this.now()));
+      await this.screen.reload();
+    } catch {
+      this.notTurned.set(day === this.day());
+    } finally {
+      this.turning.set(false);
+    }
   }
 
   /** What the open card shows, or null when this entry is not running now. A closed block is over. */
@@ -300,6 +342,11 @@ export class Focus {
 
   protected tone(task: Task): string {
     return dueTone(task.dueDate, this.today());
+  }
+
+  private isOff(day: IsoDate): boolean {
+    const weeks = this.weeks();
+    return !!weeks && isDayOff(weeks, day);
   }
 
   private topics(): readonly Topic[] {

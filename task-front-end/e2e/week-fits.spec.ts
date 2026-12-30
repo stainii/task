@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { capture, openApp, SYNCED, uniqueName } from './app';
 
 /**
- * **The Week screen, the block sheet, the Base week screen, the evening review and the card about tasks due today fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
+ * **The Week screen, the block sheet, the Base week screen, the evening review, the card about tasks due today and a day off fit a phone of 340px, with no cell cut off and nothing to scroll sideways.**
  *
  * This is geometry, so only a real browser can see it. The week comes from this file and not from the
  * server: the example base week has no long names, and no two blocks of one topic on one day. The service
@@ -113,7 +113,37 @@ test('the card about tasks due today fits at 340px, with a block to clear', asyn
   await expect(card.getByText(task)).toBeHidden();
 });
 
-/** What is wider than its box or than the screen. A name in the schedule may be cut off. */
+test('a day off fits at 340px, and a swipe brings next week', async ({ page }) => {
+  const json = aFullWeek();
+  const today = json.blocks[((new Date().getDay() + 6) % 7) * 4].day;
+  const daysOff = [{ day: today, since: new Date().toISOString() }];
+  await page.route('**/api/focus-weeks', (route) => route.fulfill({ json: { ...json, daysOff } }));
+  await page.goto('/focus');
+  await expect(page.getByRole('heading', { name: 'Day off' })).toBeVisible(SYNCED);
+  await expect(page.getByRole('button', { name: 'Turn day on' })).toBeEnabled();
+  expect(await sticksOut(page)).toEqual([]);
+
+  // Not quite 1, because a snapped row can be a fraction of a pixel off.
+  const whole = { ratio: 0.99 };
+  const days = page.getByRole('group', { name: /^Days of/ });
+  await expect(days.getByRole('button').nth(6)).toBeInViewport(whole);
+  await expect(days.getByRole('button').nth(7)).not.toBeInViewport();
+  await days.hover();
+  await page.mouse.wheel(400, 0);
+  await expect(days.getByRole('button').nth(7)).toBeInViewport(whole);
+  await expect(days.getByRole('button').nth(13)).toBeInViewport(whole);
+
+  await page.getByRole('link', { name: 'Week' }).click();
+  await expect(page.getByRole('columnheader', { name: /day off$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Show the hour schedule' }).click();
+  await expect(page.getByRole('region', { name: 'Hour schedule' })).toBeVisible();
+  expect(await sticksOut(page)).toEqual([]);
+});
+
+/**
+ * What is wider than its box or than the screen. A name in the schedule may be cut off, and the days on Focus scroll
+ * sideways on purpose.
+ */
 function sticksOut(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const wide = [
@@ -121,7 +151,7 @@ function sticksOut(page: Page): Promise<string[]> {
         'html, nav.tabs, app-week *, app-block-sheet *, app-base-week *, app-focus *, app-review *',
       ),
     ]
-      .filter((element) => element.closest('.visually-hidden') === null)
+      .filter((element) => element.closest('.visually-hidden, .days[role=group]') === null)
       .filter((element) => {
         // A long text in a field scrolls inside that field.
         const cutOff = element.matches('input') || getComputedStyle(element).overflowX === 'hidden';
@@ -218,6 +248,7 @@ function aFullWeek() {
       block('long', offset, null, 'Wednesday afternoon, after the supermarket'),
       block('long', offset, '20:15', null),
     ]),
+    daysOff: [] as { day: string; since: string }[],
     changes: [],
   };
 }

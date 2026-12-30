@@ -99,6 +99,7 @@ export function someWeeks(overrides: Partial<FocusWeeks> = {}): FocusWeeks {
     topics: [],
     fixedHours: [],
     allowedMoments: [],
+    daysOff: [],
     blocks: [],
     changes: [],
     ...overrides,

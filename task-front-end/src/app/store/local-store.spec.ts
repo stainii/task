@@ -364,6 +364,7 @@ describe('the local store', () => {
 
       expect((await store.focusWeeks())?.changes).toEqual([]);
       expect((await store.focusWeeks())?.allowedMoments).toEqual([]);
+      expect((await store.focusWeeks())?.daysOff).toEqual([]);
     });
 
     it('reads weeks from before they held the base week', async () => {

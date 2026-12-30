@@ -102,6 +102,11 @@ ul {
   border-radius: 7px;
 }
 
+.off:not(.hours) {
+  background: var(--app-hatch);
+  border-radius: 7px;
+}
+
 .cell ul {
   display: grid;
   gap: 3px;
@@ -244,6 +249,10 @@ ul {
 .day .hours {
   background: repeating-linear-gradient(var(--app-line) 0 1px, var(--app-surface) 1px var(--hour));
   border-radius: 7px;
+}
+
+.day .hours.off {
+  background: var(--app-hatch);
 }
 
 .untimed {

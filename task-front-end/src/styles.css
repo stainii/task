@@ -18,6 +18,8 @@
   --app-line: light-dark(#e3e3e6, #3a3840);
   --app-surface: light-dark(#fff, #1e1c22);
   --app-bg: light-dark(#f6f6f8, #141317);
+  /* A day off. */
+  --app-hatch: repeating-linear-gradient(135deg, var(--app-line) 0 2px, transparent 2px 8px);
   --app-chip: light-dark(#eceef7, #2b2934);
   --app-accent: light-dark(#3f51b5, #aab4ff);
 
